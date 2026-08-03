@@ -24,6 +24,8 @@ func _ready() -> void:
 func setup(wm: Node2D, vm: Node = null) -> void:
 	world_manager = wm
 	village_manager = vm
+	if village_manager and village_manager.has_method("set_spawn_manager"):
+		village_manager.set_spawn_manager(self)
 
 func _load_spawn_tables() -> void:
 	var file := FileAccess.open("res://data/spawn_tables.json", FileAccess.READ)
@@ -215,11 +217,40 @@ func _has_blocking_entity_at(wx: int, wy: int) -> bool:
 		if other.entity_type == SimEntity.EntityType.TREE:
 			if int(other.position.x) == wx and int(other.position.y) == wy:
 				return true
-		if other.is_building() and other.completed:
-			var half := int(other.size / GameConfig.TILE_SIZE / 2) + 1
+		if other.is_building():
+			var half := _building_half_tiles(other.size)
 			if absi(int(other.position.x) - wx) <= half and absi(int(other.position.y) - wy) <= half:
 				return true
 	return false
+
+func _building_half_tiles(size: float) -> int:
+	return int(size / GameConfig.TILE_SIZE / 2) + 1
+
+func _footprint_tiles_blocked(pos: Vector2, building_size: float, ignore_id: int = -1) -> bool:
+	var half := _building_half_tiles(building_size)
+	var cx := int(pos.x)
+	var cy := int(pos.y)
+	for dy in range(-half, half + 1):
+		for dx in range(-half, half + 1):
+			var wx := cx + dx
+			var wy := cy + dy
+			if world_manager and not world_manager.is_walkable(wx, wy):
+				return true
+			for id in entities:
+				if id == ignore_id:
+					continue
+				var other: SimEntity = entities[id]
+				if other.entity_type == SimEntity.EntityType.TREE:
+					if int(other.position.x) == wx and int(other.position.y) == wy:
+						return true
+				if other.is_building():
+					var other_half := _building_half_tiles(other.size)
+					if absi(int(other.position.x) - wx) <= other_half and absi(int(other.position.y) - wy) <= other_half:
+						return true
+	return false
+
+func can_place_building(pos: Vector2, building_size: float) -> bool:
+	return not _footprint_tiles_blocked(pos, building_size)
 
 func _find_nearest_food(entity: SimEntity) -> int:
 	var best_id := -1
@@ -285,9 +316,12 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 			var cooldown_ticks: int = int(GameConfig.FARM_COOLDOWN * GameConfig.SIM_TICK_RATE)
 			var last_tick: int = farm_cooldowns.get(building.id, -cooldown_ticks)
 			if sim_tick_count - last_tick >= cooldown_ticks:
-				farm_cooldowns[building.id] = sim_tick_count
 				if village_manager and building.village_id >= 0:
-					village_manager.deposit(building.village_id, "food", GameConfig.FARM_STOCKPILE_YIELD)
+					var added: int = village_manager.deposit(
+						building.village_id, "food", GameConfig.FARM_STOCKPILE_YIELD
+					)
+					if added > 0:
+						farm_cooldowns[building.id] = sim_tick_count
 		return
 
 func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
@@ -337,14 +371,11 @@ func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> SimEntity:
 	if not building_defs.has(building_id):
 		return null
-	var wx := int(pos.x)
-	var wy := int(pos.y)
-	if world_manager and not world_manager.is_walkable(wx, wy):
-		return null
-	if not is_position_walkable(wx, wy):
+	var def: Dictionary = building_defs[building_id]
+	var building_size: float = def.get("size", 12)
+	if _footprint_tiles_blocked(pos, building_size):
 		return null
 
-	var def: Dictionary = building_defs[building_id]
 	var entity := SimEntity.new(next_id)
 	next_id += 1
 	entity.entity_type = SimEntity.EntityType.BUILDING
@@ -363,6 +394,8 @@ func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> 
 	entity.completed = false
 	entity.build_progress = 0.0
 	entities[entity.id] = entity
+	var wx := int(pos.x)
+	var wy := int(pos.y)
 	EventBus.building_placed.emit(building_id, wx, wy)
 	EventBus.entity_spawned.emit(entity.id)
 	return entity

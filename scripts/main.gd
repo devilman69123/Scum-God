@@ -58,23 +58,23 @@ func _seed_starter_content() -> void:
 	for i in 8:
 		spawn_manager.spawn_entity("FOOD", spawn_pos + Vector2(randf_range(-12, 12), randf_range(-12, 12)))
 
-	for i in 6:
-		var pos := spawn_pos + Vector2(randf_range(-20, 20), randf_range(-20, 20))
-		if spawn_manager.is_position_walkable(int(pos.x), int(pos.y)):
-			spawn_manager.spawn_entity("TREE", pos)
-
 	var village: VillageManager.Village = village_manager.create_village(spawn_pos)
-	var hut_pos := _find_walkable_near(spawn_pos + Vector2(5, 3), 10)
+	var hut_pos := _find_building_site_near(spawn_pos + Vector2(5, 3), 32, "hut")
 	if hut_pos != Vector2.INF:
 		var hut: SimEntity = spawn_manager.spawn_building("hut", hut_pos, village.id)
 		if hut:
 			village_manager.add_building(village.id, hut.id)
 
-	var farm_pos := _find_walkable_near(spawn_pos + Vector2(-5, 5), 10)
+	var farm_pos := _find_building_site_near(spawn_pos + Vector2(-8, 8), 32, "farm")
 	if farm_pos != Vector2.INF:
 		var farm: SimEntity = spawn_manager.spawn_building("farm", farm_pos, village.id)
 		if farm:
 			village_manager.add_building(village.id, farm.id)
+
+	for i in 6:
+		var pos := spawn_pos + Vector2(randf_range(-20, 20), randf_range(-20, 20))
+		if spawn_manager.is_position_walkable(int(pos.x), int(pos.y)):
+			spawn_manager.spawn_entity("TREE", pos)
 
 	var farmer_count := 0
 	var entities: Dictionary = spawn_manager.get_entities()
@@ -104,6 +104,22 @@ func _spawn_humans(count: int, origin: Vector2) -> void:
 		if fallback != Vector2.INF:
 			for i in count:
 				spawn_manager.spawn_entity("HUMAN", fallback + Vector2(i % 3, int(i / 3)))
+
+func _find_building_site_near(origin: Vector2, radius: int, building_id: String) -> Vector2:
+	var building_size: float = 12.0
+	if spawn_manager.building_defs.has(building_id):
+		building_size = float(spawn_manager.building_defs[building_id].get("size", 12))
+	if spawn_manager.can_place_building(origin, building_size):
+		return origin
+	for r in range(1, radius + 1):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var pos := origin + Vector2(dx, dy)
+				if spawn_manager.can_place_building(pos, building_size):
+					return pos
+	return Vector2.INF
 
 func _find_walkable_near(origin: Vector2, radius: int) -> Vector2:
 	if spawn_manager.is_position_walkable(int(origin.x), int(origin.y)):

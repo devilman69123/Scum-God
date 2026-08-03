@@ -68,6 +68,7 @@ func _ready() -> void:
 	EventBus.chronicle_entry_added.connect(_on_chronicle_entry)
 	EventBus.sim_speed_changed.connect(_on_speed_changed)
 	EventBus.sim_paused.connect(_on_sim_paused)
+	EventBus.radial_menu_requested.connect(_on_radial_menu_requested)
 
 	_setup_category_tabs()
 	_setup_time_buttons()
@@ -254,6 +255,11 @@ func _sync_category_for_tool(tool_index: int) -> void:
 
 func _update_brush_panel_visibility() -> void:
 	brush_panel.visible = _current_category == 1
+
+func _on_radial_menu_requested(screen_pos: Vector2) -> void:
+	radial_menu.show_at(screen_pos)
+	if god_tool_manager:
+		god_tool_manager.notify_radial_menu_opened()
 
 func _on_radial_menu_closed() -> void:
 	if god_tool_manager:

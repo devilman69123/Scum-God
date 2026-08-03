@@ -39,6 +39,7 @@ const SAVE_VERSION: String = "0.2.1"
 # Farming
 const FARM_COOLDOWN: float = 8.0
 const FARM_STOCKPILE_YIELD: int = 1
+const BASE_FOOD_STORAGE: int = 10
 
 # Cleanup
 const DEAD_CLEANUP_INTERVAL: float = 30.0

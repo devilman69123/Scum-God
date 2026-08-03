@@ -11,7 +11,11 @@ var game_camera: Camera2D
 var is_applying: bool = false
 
 # Mouse input
-var mouse_applying: bool = false
+var mouse_press_active: bool = false
+var mouse_press_pos: Vector2 = Vector2.ZERO
+var mouse_press_time: float = 0.0
+var mouse_dragging: bool = false
+var mouse_long_press_fired: bool = false
 
 # Touch input
 var touch_active: bool = false
@@ -51,6 +55,14 @@ func _init_tools() -> void:
 
 	select_tool(0)
 
+func _physics_process(_delta: float) -> void:
+	if mouse_press_active and not mouse_dragging and not mouse_long_press_fired and not menu_blocking:
+		var elapsed := Time.get_ticks_msec() / 1000.0 - mouse_press_time
+		if elapsed >= GameConfig.TOUCH_LONG_PRESS:
+			mouse_long_press_fired = true
+			menu_blocking = true
+			EventBus.radial_menu_requested.emit(mouse_press_pos)
+
 func get_current_tool() -> GodTool:
 	if current_tool_index >= 0 and current_tool_index < tools.size():
 		return tools[current_tool_index]
@@ -83,26 +95,37 @@ func notify_radial_menu_opened() -> void:
 func notify_radial_menu_closed() -> void:
 	touch_handled_by_menu = false
 	menu_blocking = false
+	mouse_long_press_fired = false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if menu_blocking:
+	if menu_blocking and not (event is InputEventMouseButton and not event.pressed):
 		return
 
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
-				_apply_at_screen(mb.position)
-				mouse_applying = true
+				mouse_press_active = true
+				mouse_dragging = false
+				mouse_long_press_fired = false
+				mouse_press_pos = mb.position
+				mouse_press_time = Time.get_ticks_msec() / 1000.0
 			else:
-				mouse_applying = false
+				if mouse_press_active and not mouse_long_press_fired and not menu_blocking:
+					if not mouse_dragging:
+						_apply_at_screen(mb.position)
+				mouse_press_active = false
+				mouse_dragging = false
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			_inspect_at_screen(mb.position)
 
-	if event is InputEventMouseMotion and mouse_applying:
+	if event is InputEventMouseMotion and mouse_press_active:
 		var mm := event as InputEventMouseMotion
 		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			_apply_at_screen(mm.position)
+			if mm.position.distance_to(mouse_press_pos) >= GameConfig.TOUCH_DRAG_THRESHOLD:
+				mouse_dragging = true
+			if mouse_dragging and not menu_blocking and not mouse_long_press_fired:
+				_apply_at_screen(mm.position)
 
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
@@ -138,19 +161,17 @@ func _handle_touch_release(pos: Vector2) -> void:
 	touch_active = false
 	touch_dragging = false
 	touch_handled_by_menu = false
-	menu_blocking = false
 
 func _screen_to_tile(screen_pos: Vector2) -> Vector2i:
 	if game_camera:
 		return game_camera.screen_to_tile(screen_pos)
-	# Fallback without camera
 	return Vector2i(
 		int(screen_pos.x / GameConfig.TILE_SIZE),
 		int(screen_pos.y / GameConfig.TILE_SIZE)
 	)
 
 func _apply_at_screen(screen_pos: Vector2) -> void:
-	if world_manager == null:
+	if world_manager == null or menu_blocking:
 		return
 	var world_pos: Vector2i = _screen_to_tile(screen_pos)
 	var tool := get_current_tool()

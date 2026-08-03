@@ -26,6 +26,7 @@ signal chronicle_entry_added(year: int, text: String)
 signal tool_changed(tool_name: String)
 signal inspect_tile(world_x: int, world_y: int)
 signal inspect_entity(entity_id: int)
+signal radial_menu_requested(screen_pos: Vector2)
 
 # Save events
 signal game_saved(slot: String)
