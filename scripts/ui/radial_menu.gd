@@ -47,23 +47,25 @@ func hide_menu() -> void:
 func _draw() -> void:
 	if not visible_menu:
 		return
-	# WorldBox-style golden ring menu
-	draw_circle(center, radius + 14, Color(0, 0, 0, 0.75))
-	draw_arc(center, radius + 4, 0, TAU, 64, Color("#5c4030"), 4.0)
-	draw_arc(center, radius, 0, TAU, 64, Color("#e8c048"), 2.0)
+	draw_circle(center, radius + 14, Color(0, 0, 0, 0.78))
+	draw_arc(center, radius + 4, 0, TAU, 64, Color("#4a3525"), 4.0)
+	draw_arc(center, radius, 0, TAU, 64, Color("#e8b830"), 2.5)
 
 	for i in buttons.size():
 		var btn: Dictionary = buttons[i]
 		var angle: float = btn["angle"]
 		var btn_pos := center + Vector2(cos(angle), sin(angle)) * radius * 0.62
-		var btn_radius := 28.0
-		var color := Color("#3d2c1e") if i != selected_index else Color("#6b4c28")
-		draw_circle(btn_pos, btn_radius, color)
-		draw_arc(btn_pos, btn_radius, 0, TAU, 24, Color("#8a6848"), 2.0)
-		var label: String = btn["name"]
-		if label.length() > 8:
-			label = label.substr(0, 7) + "…"
-		draw_string(ThemeDB.fallback_font, btn_pos - Vector2(22, -4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#f0e4c8"))
+		var btn_radius := 22.0
+		var tool_index: int = btn.get("tool_index", i)
+		var selected := i == selected_index
+		var bg := Color("#6b4c28") if selected else Color("#3a2818")
+		draw_circle(btn_pos, btn_radius, bg)
+		draw_arc(btn_pos, btn_radius, 0, TAU, 24, Color("#e8b830") if selected else Color("#6b4c35"), 2.5)
+		var icon_tex: Texture2D = ToolIcons.get_tool_icon(tool_index)
+		if icon_tex:
+			var icon_size := 20.0
+			var icon_rect := Rect2(btn_pos - Vector2(icon_size / 2.0, icon_size / 2.0), Vector2(icon_size, icon_size))
+			draw_texture_rect(icon_tex, icon_rect, false)
 
 func _gui_input(event: InputEvent) -> void:
 	if not visible_menu:
@@ -84,7 +86,7 @@ func _check_selection(pos: Vector2) -> void:
 		var btn: Dictionary = buttons[i]
 		var angle: float = btn["angle"]
 		var btn_pos := center + Vector2(cos(angle), sin(angle)) * radius * 0.62
-		if pos.distance_to(btn_pos) < 32.0:
+		if pos.distance_to(btn_pos) < 28.0:
 			selected_index = i
 			var tool_index: int = btn.get("tool_index", i)
 			tool_selected.emit(tool_index)

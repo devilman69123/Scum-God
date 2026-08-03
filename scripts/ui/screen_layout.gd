@@ -66,16 +66,38 @@ static func get_default_camera_zoom(viewport_size: Vector2) -> float:
 	return 2.0
 
 static func get_bottom_bar_height(mode: LayoutMode) -> float:
-	match mode:
-		LayoutMode.PHONE_FOLDED:
-			return 118.0
-		LayoutMode.PHONE_PORTRAIT:
-			return 100.0
-		_:
-			return 58.0
+	return get_time_dock_height()
 
 static func get_top_bar_height(mode: LayoutMode) -> float:
-	return 44.0
+	return get_top_info_height()
+
+static func get_top_info_height() -> float:
+	return 36.0
+
+static func get_time_dock_height() -> float:
+	return 48.0
+
+static func get_left_dock_width(mode: LayoutMode, show_powers: bool) -> float:
+	var tab_col := 52.0
+	if mode == LayoutMode.PHONE_FOLDED:
+		tab_col = 46.0
+	if not show_powers:
+		return tab_col + 8.0
+	var power_col := 200.0
+	if mode == LayoutMode.PHONE_FOLDED:
+		power_col = 160.0
+	elif mode == LayoutMode.TABLET or mode == LayoutMode.DESKTOP_WIDE:
+		power_col = 260.0
+	return tab_col + power_col
+
+static func get_icon_button_size(mode: LayoutMode) -> int:
+	match mode:
+		LayoutMode.PHONE_FOLDED:
+			return 34
+		LayoutMode.PHONE_PORTRAIT:
+			return 38
+		_:
+			return 42
 
 static func get_chronicle_width(viewport_size: Vector2) -> float:
 	return clampf(viewport_size.x * 0.42, 200.0, 340.0)

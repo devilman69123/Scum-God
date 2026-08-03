@@ -1,23 +1,38 @@
 extends CanvasLayer
 
-@onready var top_bar: PanelContainer = $TopBar
-@onready var top_safe_margin: MarginContainer = $TopBar/TopSafeMargin
-@onready var tool_label: Label = $TopBar/TopSafeMargin/HBox/ToolLabel
-@onready var pop_label: Label = $TopBar/TopSafeMargin/HBox/PopLabel
-@onready var time_label: Label = $TopBar/TopSafeMargin/HBox/TimeLabel
-@onready var bottom_bar: PanelContainer = $BottomBar
-@onready var bottom_safe_margin: MarginContainer = $BottomBar/BottomSafeMargin
-@onready var tool_scroll: ScrollContainer = $BottomBar/BottomSafeMargin/VBox/ToolScroll
-@onready var brush_radius_slider: HSlider = $BottomBar/BottomSafeMargin/VBox/SliderRow/BrushRadius
-@onready var brush_strength_slider: HSlider = $BottomBar/BottomSafeMargin/VBox/SliderRow/BrushStrength
-@onready var pause_btn: Button = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/PauseBtn
-@onready var speed_btns: HBoxContainer = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/SpeedBtns
-@onready var tool_btns: HBoxContainer = $BottomBar/BottomSafeMargin/VBox/ToolScroll/ToolBtns
-@onready var save_btn: Button = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/SaveBtn
-@onready var load_btn: Button = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/LoadBtn
+const CATEGORIES := [
+	{"name": "Main", "tools": []},
+	{"name": "Terrain", "tools": [0, 1, 2, 3]},
+	{"name": "Life", "tools": [4, 5, 6, 7, 8]},
+	{"name": "Build", "tools": [9, 10, 11]},
+]
+
+const MAIN_ACTIONS := [
+	{"id": "save", "icon": "save"},
+	{"id": "load", "icon": "load"},
+	{"id": "chronicle", "icon": "chronicle"},
+]
+
+const SPEED_LABELS := ["⏸", "1×", "3×", "10×"]
+
+@onready var left_dock: PanelContainer = $LeftDock
+@onready var left_margin: MarginContainer = $LeftDock/Margin
+@onready var category_tabs: VBoxContainer = $LeftDock/Margin/HBox/CategoryTabs
+@onready var power_scroll: ScrollContainer = $LeftDock/Margin/HBox/PowerScroll
+@onready var power_grid: HBoxContainer = $LeftDock/Margin/HBox/PowerScroll/PowerGrid
+@onready var top_info: PanelContainer = $TopInfo
+@onready var tool_label: Label = $TopInfo/Margin/HBox/ToolLabel
+@onready var pop_label: Label = $TopInfo/Margin/HBox/PopLabel
+@onready var time_label: Label = $TopInfo/Margin/HBox/TimeLabel
+@onready var time_dock: PanelContainer = $TimeDock
+@onready var pause_btn: TextureButton = $TimeDock/Margin/HBox/PauseBtn
+@onready var speed_btn: TextureButton = $TimeDock/Margin/HBox/SpeedBtn
+@onready var speed_label: Label = $TimeDock/Margin/HBox/SpeedLabel
+@onready var brush_panel: PanelContainer = $BrushPanel
+@onready var brush_radius_slider: HSlider = $BrushPanel/Margin/VBox/BrushRadius
+@onready var brush_strength_slider: HSlider = $BrushPanel/Margin/VBox/BrushStrength
 @onready var chronicle_panel: PanelContainer = $ChroniclePanel
 @onready var chronicle_text: RichTextLabel = $ChroniclePanel/Margin/VBox/ChronicleText
-@onready var chronicle_toggle: Button = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/ChronicleBtn
 @onready var inspect_panel: PanelContainer = $InspectPanel
 @onready var radial_menu: Control = $RadialMenu
 @onready var day_night_overlay: ColorRect = $DayNightOverlay
@@ -27,8 +42,12 @@ var spawn_manager: Node2D
 var world_manager: Node2D
 var game_camera: Camera2D
 var current_speed_index: int = 1
-var _speed_button_refs: Array = []
 var _layout_mode: ScreenLayout.LayoutMode = ScreenLayout.LayoutMode.PHONE_PORTRAIT
+var _current_category: int = 1
+var _selected_tool_index: int = 0
+var _category_tab_refs: Array = []
+var _power_btn_refs: Dictionary = {}
+var _icon_btn_size: int = 40
 
 var _touch_index: int = -1
 var _touch_start_pos: Vector2 = Vector2.ZERO
@@ -43,16 +62,15 @@ func _ready() -> void:
 	brush_radius_slider.value_changed.connect(_on_radius_changed)
 	brush_strength_slider.value_changed.connect(_on_strength_changed)
 	pause_btn.pressed.connect(_on_pause_pressed)
-	save_btn.pressed.connect(_on_save_pressed)
-	load_btn.pressed.connect(_on_load_pressed)
-	chronicle_toggle.pressed.connect(_on_chronicle_toggle)
+	speed_btn.pressed.connect(_on_speed_cycle_pressed)
 	EventBus.tool_changed.connect(_on_tool_changed)
 	EventBus.chronicle_entry_added.connect(_on_chronicle_entry)
 	EventBus.sim_speed_changed.connect(_on_speed_changed)
 	EventBus.sim_paused.connect(_on_sim_paused)
 
+	_setup_category_tabs()
+	_setup_time_buttons()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
-	_setup_speed_buttons()
 	call_deferred("apply_responsive_layout")
 
 func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null) -> void:
@@ -61,13 +79,15 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null) -> void
 	world_manager = wm
 	game_camera = camera
 	inspect_panel.setup(wm, sm)
-	_setup_tool_buttons()
+	_selected_tool_index = gtm.current_tool_index
+	_rebuild_power_grid()
 
 	var tool_names: Array = []
 	for tool in gtm.tools:
 		tool_names.append(tool.name)
 	radial_menu.setup(gtm, tool_names)
 	radial_menu.tool_selected.connect(_on_radial_tool_selected)
+	_update_brush_panel_visibility()
 	apply_responsive_layout()
 
 func apply_responsive_layout() -> void:
@@ -78,76 +98,165 @@ func apply_responsive_layout() -> void:
 	_layout_mode = ScreenLayout.get_mode(vp_size)
 	var insets: Dictionary = ScreenLayout.get_safe_margin_insets(get_viewport())
 	var font_size: int = ScreenLayout.get_font_size(_layout_mode)
-	var top_h: float = ScreenLayout.get_top_bar_height(_layout_mode)
-	var bottom_h: float = ScreenLayout.get_bottom_bar_height(_layout_mode)
 	var compact: bool = ScreenLayout.is_compact(_layout_mode)
+	_icon_btn_size = ScreenLayout.get_icon_button_size(_layout_mode)
 
-	_apply_margin_container(top_safe_margin, insets, true, false)
-	_apply_margin_container(bottom_safe_margin, insets, false, true)
+	_apply_inner_margin(left_margin, 4)
+	_apply_inner_margin($TopInfo/Margin, 6)
+	_apply_inner_margin($TimeDock/Margin, 4)
+	_apply_inner_margin($BrushPanel/Margin, 6)
 
-	top_bar.offset_bottom = top_h + float(insets["top"])
-	bottom_bar.offset_top = -bottom_h - float(insets["bottom"])
+	var dock_w: float = ScreenLayout.get_left_dock_width(_layout_mode, not compact)
+	left_dock.position = Vector2(float(insets["left"]), float(insets["top"]) + ScreenLayout.get_top_info_height() + 6.0)
+	left_dock.size = Vector2(dock_w, vp_size.y - float(insets["top"]) - float(insets["bottom"]) - ScreenLayout.get_top_info_height() - ScreenLayout.get_time_dock_height() - 18.0)
 
-	tool_scroll.visible = not compact
+	top_info.position = Vector2(float(insets["left"]) + 4.0, float(insets["top"]) + 4.0)
+	top_info.size = Vector2(minf(360.0, vp_size.x * 0.55), ScreenLayout.get_top_info_height())
+
+	var time_w: float = 130.0 if compact else 150.0
+	time_dock.position = Vector2(vp_size.x - time_w - float(insets["right"]) - 4.0, vp_size.y - ScreenLayout.get_time_dock_height() - float(insets["bottom"]) - 4.0)
+	time_dock.size = Vector2(time_w, ScreenLayout.get_time_dock_height())
+
+	var brush_w: float = minf(180.0, vp_size.x * 0.4)
+	brush_panel.position = Vector2(float(insets["left"]) + 4.0, time_dock.position.y - 72.0)
+	brush_panel.size = Vector2(brush_w, 68.0)
+
+	power_scroll.visible = not compact
 	if compact:
 		tool_label.tooltip_text = "Long-press the map for god tools"
 
-	for label in [tool_label, pop_label, time_label]:
+	for label in [tool_label, pop_label, time_label, speed_label]:
 		label.add_theme_font_size_override("font_size", font_size)
 
 	var chronicle_w: float = ScreenLayout.get_chronicle_width(vp_size)
 	chronicle_panel.offset_left = -chronicle_w - float(insets["right"])
-	chronicle_panel.offset_top = top_h + float(insets["top"]) + 4.0
-	chronicle_panel.offset_bottom = -(bottom_h + float(insets["bottom"]) + 4.0)
+	chronicle_panel.offset_top = ScreenLayout.get_top_info_height() + float(insets["top"]) + 8.0
+	chronicle_panel.offset_bottom = -(ScreenLayout.get_time_dock_height() + float(insets["bottom"]) + 8.0)
 
 	var inspect_w: float = minf(240.0, vp_size.x * 0.55)
-	inspect_panel.position = Vector2(
-		float(insets["left"]) + 4.0,
-		top_h + float(insets["top"]) + 4.0
-	)
+	inspect_panel.position = Vector2(float(insets["left"]) + 4.0, top_info.position.y + top_info.size.y + 6.0)
 	inspect_panel.size = Vector2(inspect_w, minf(200.0, vp_size.y * 0.28))
 
+	_resize_icon_buttons()
 	if game_camera and game_camera.has_method("apply_viewport_fit"):
 		game_camera.apply_viewport_fit()
 
-func _apply_margin_container(mc: MarginContainer, insets: Dictionary, top: bool, bottom: bool) -> void:
-	mc.add_theme_constant_override("margin_left", insets["left"])
-	mc.add_theme_constant_override("margin_right", insets["right"])
+func _apply_inner_margin(mc: MarginContainer, pad: int) -> void:
+	mc.add_theme_constant_override("margin_left", pad)
+	mc.add_theme_constant_override("margin_right", pad)
+	mc.add_theme_constant_override("margin_top", pad)
+	mc.add_theme_constant_override("margin_bottom", pad)
+
+func _apply_margin_insets(mc: MarginContainer, insets: Dictionary, left: bool, right: bool, top: bool, bottom: bool) -> void:
+	if left:
+		mc.add_theme_constant_override("margin_left", insets["left"])
+	if right:
+		mc.add_theme_constant_override("margin_right", insets["right"])
 	if top:
 		mc.add_theme_constant_override("margin_top", insets["top"])
 	if bottom:
 		mc.add_theme_constant_override("margin_bottom", insets["bottom"])
 
+func _setup_category_tabs() -> void:
+	for i in CATEGORIES.size():
+		var btn := TextureButton.new()
+		btn.name = "Cat%d" % i
+		btn.custom_minimum_size = Vector2(_icon_btn_size, _icon_btn_size)
+		btn.texture_normal = ToolIcons.get_category_icon(i)
+		btn.pressed.connect(_on_category_pressed.bind(i))
+		WorldboxTheme.style_tab_button(btn, i == _current_category)
+		category_tabs.add_child(btn)
+		_category_tab_refs.append(btn)
+
+func _setup_time_buttons() -> void:
+	pause_btn.texture_normal = ToolIcons.get_ui_icon("pause")
+	pause_btn.custom_minimum_size = Vector2(_icon_btn_size, _icon_btn_size)
+	WorldboxTheme.style_icon_button(pause_btn)
+	speed_btn.texture_normal = ToolIcons.get_ui_icon("speed")
+	speed_btn.custom_minimum_size = Vector2(_icon_btn_size, _icon_btn_size)
+	WorldboxTheme.style_icon_button(speed_btn)
+	speed_label.text = SPEED_LABELS[current_speed_index]
+
+func _setup_power_button(tool_index: int) -> TextureButton:
+	var btn := TextureButton.new()
+	btn.name = "Tool%d" % tool_index
+	btn.custom_minimum_size = Vector2(_icon_btn_size, _icon_btn_size)
+	btn.texture_normal = ToolIcons.get_tool_icon(tool_index)
+	btn.pressed.connect(_on_power_pressed.bind(tool_index))
+	var selected := tool_index == _selected_tool_index
+	WorldboxTheme.style_icon_button(btn, selected)
+	power_grid.add_child(btn)
+	_power_btn_refs[tool_index] = btn
+	return btn
+
+func _setup_action_button(action_id: String, icon_id: String) -> TextureButton:
+	var btn := TextureButton.new()
+	btn.name = action_id.capitalize() + "Btn"
+	btn.custom_minimum_size = Vector2(_icon_btn_size, _icon_btn_size)
+	btn.texture_normal = ToolIcons.get_ui_icon(icon_id)
+	btn.pressed.connect(_on_main_action_pressed.bind(action_id))
+	WorldboxTheme.style_icon_button(btn)
+	power_grid.add_child(btn)
+	return btn
+
+func _rebuild_power_grid() -> void:
+	for child in power_grid.get_children():
+		child.queue_free()
+	_power_btn_refs.clear()
+
+	if _current_category == 0:
+		for action in MAIN_ACTIONS:
+			_setup_action_button(action["id"], action["icon"])
+	else:
+		var cat: Dictionary = CATEGORIES[_current_category]
+		for tool_idx in cat["tools"]:
+			if god_tool_manager and tool_idx < god_tool_manager.tools.size():
+				_setup_power_button(tool_idx)
+
+func _resize_icon_buttons() -> void:
+	var sz := Vector2(_icon_btn_size, _icon_btn_size)
+	for btn in _category_tab_refs:
+		btn.custom_minimum_size = sz
+		WorldboxTheme.style_tab_button(btn, _category_tab_refs.find(btn) == _current_category)
+	pause_btn.custom_minimum_size = sz
+	speed_btn.custom_minimum_size = sz
+	for btn in power_grid.get_children():
+		if btn is TextureButton:
+			btn.custom_minimum_size = sz
+
+func _update_category_tab_styles() -> void:
+	for i in _category_tab_refs.size():
+		WorldboxTheme.style_tab_button(_category_tab_refs[i], i == _current_category)
+
+func _update_power_selection_styles() -> void:
+	for tool_idx in _power_btn_refs:
+		var btn: TextureButton = _power_btn_refs[tool_idx]
+		WorldboxTheme.style_icon_button(btn, tool_idx == _selected_tool_index)
+
+func _update_brush_panel_visibility() -> void:
+	var show_brush := _current_category == 1
+	brush_panel.visible = show_brush
+
+func _on_category_pressed(index: int) -> void:
+	_current_category = index
+	_update_category_tab_styles()
+	_rebuild_power_grid()
+	_update_brush_panel_visibility()
+
+func _on_power_pressed(tool_index: int) -> void:
+	if god_tool_manager:
+		god_tool_manager.select_tool(tool_index)
+	_selected_tool_index = tool_index
+	_update_power_selection_styles()
+
+func _on_main_action_pressed(action_id: String) -> void:
+	match action_id:
+		"save": SaveManager.save_game()
+		"load": SaveManager.load_game()
+		"chronicle": _toggle_chronicle()
+
 func _on_viewport_size_changed() -> void:
 	apply_responsive_layout()
-
-func _setup_speed_buttons() -> void:
-	var labels := ["⏸", "1×", "3×", "10×"]
-	for i in labels.size():
-		var btn := Button.new()
-		btn.text = labels[i]
-		btn.custom_minimum_size = Vector2(36, 32)
-		btn.pressed.connect(_on_speed_button_pressed.bind(i))
-		WorldboxTheme.style_button(btn)
-		speed_btns.add_child(btn)
-		_speed_button_refs.append(btn)
-	_update_speed_button_styles()
-
-func _setup_tool_buttons() -> void:
-	if god_tool_manager == null:
-		return
-	for child in tool_btns.get_children():
-		child.queue_free()
-	var quick_tools := [0, 1, 4, 5, 9, 10, 11]
-	for idx in quick_tools:
-		if idx < god_tool_manager.tools.size():
-			var tool: GodTool = god_tool_manager.tools[idx]
-			var btn := Button.new()
-			btn.text = tool.name.substr(0, 4)
-			btn.custom_minimum_size = Vector2(44, 30)
-			btn.pressed.connect(_on_quick_tool_pressed.bind(idx))
-			WorldboxTheme.style_button(btn)
-			tool_btns.add_child(btn)
 
 func _process(_delta: float) -> void:
 	if spawn_manager:
@@ -203,11 +312,11 @@ func _on_pause_pressed() -> void:
 		return
 	var new_paused: bool = not spawn_manager.paused
 	_set_paused(new_paused)
-	if not new_paused and current_speed_index == 0:
-		_set_speed_index(1)
+	pause_btn.texture_normal = ToolIcons.get_ui_icon("play" if new_paused else "pause")
 
-func _on_speed_button_pressed(index: int) -> void:
-	_set_speed_index(index)
+func _on_speed_cycle_pressed() -> void:
+	var next := (current_speed_index + 1) % SPEED_LABELS.size()
+	_set_speed_index(next)
 
 func _set_speed_index(index: int) -> void:
 	current_speed_index = index
@@ -217,44 +326,43 @@ func _set_speed_index(index: int) -> void:
 		_set_paused(true)
 	else:
 		_set_paused(false)
-	_update_speed_button_styles()
+	speed_label.text = SPEED_LABELS[index]
+	pause_btn.texture_normal = ToolIcons.get_ui_icon("play" if index == 0 or (spawn_manager and spawn_manager.paused) else "pause")
 
 func _set_paused(paused: bool) -> void:
 	if spawn_manager:
 		spawn_manager.set_paused(paused)
 	EventBus.sim_paused.emit(paused)
-	pause_btn.text = "▶" if paused else "⏸"
+	pause_btn.texture_normal = ToolIcons.get_ui_icon("play" if paused else "pause")
 
 func _on_sim_paused(paused: bool) -> void:
-	pause_btn.text = "▶" if paused else "⏸"
-	_update_speed_button_styles()
+	pause_btn.texture_normal = ToolIcons.get_ui_icon("play" if paused else "pause")
 
 func _on_speed_changed(_speed: float) -> void:
-	_update_speed_button_styles()
-
-func _update_speed_button_styles() -> void:
-	for i in _speed_button_refs.size():
-		var btn: Button = _speed_button_refs[i]
-		btn.modulate = Color(1.3, 1.15, 0.7) if i == current_speed_index else Color.WHITE
-
-func _on_quick_tool_pressed(index: int) -> void:
-	if god_tool_manager:
-		god_tool_manager.select_tool(index)
+	pass
 
 func _on_radial_tool_selected(index: int) -> void:
 	if god_tool_manager:
 		god_tool_manager.select_tool(index)
+	_selected_tool_index = index
+	_update_power_selection_styles()
+	# Switch to matching category tab
+	for i in range(1, CATEGORIES.size()):
+		if index in CATEGORIES[i]["tools"]:
+			if _current_category != i:
+				_current_category = i
+				_update_category_tab_styles()
+				_rebuild_power_grid()
+				_update_brush_panel_visibility()
+			break
 
 func _on_tool_changed(tool_name: String) -> void:
-	tool_label.text = "⚡ " + tool_name
+	tool_label.text = tool_name
+	if god_tool_manager:
+		_selected_tool_index = god_tool_manager.current_tool_index
+		_update_power_selection_styles()
 
-func _on_save_pressed() -> void:
-	SaveManager.save_game()
-
-func _on_load_pressed() -> void:
-	SaveManager.load_game()
-
-func _on_chronicle_toggle() -> void:
+func _toggle_chronicle() -> void:
 	chronicle_panel.visible = not chronicle_panel.visible
 	if chronicle_panel.visible:
 		_refresh_chronicle()

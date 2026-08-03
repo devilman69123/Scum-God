@@ -49,104 +49,131 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.06, 0.04, 0.14, 0)
 
-[node name="TopBar" type="PanelContainer" parent="HUD"]
-anchors_preset = 10
-anchor_right = 1.0
-offset_bottom = 44.0
-grow_horizontal = 2
+[node name="LeftDock" type="PanelContainer" parent="HUD"]
+offset_left = 4.0
+offset_top = 46.0
+offset_right = 260.0
+offset_bottom = 600.0
 
-[node name="TopSafeMargin" type="MarginContainer" parent="HUD/TopBar"]
+[node name="Margin" type="MarginContainer" parent="HUD/LeftDock"]
 layout_mode = 2
 
-[node name="HBox" type="HBoxContainer" parent="HUD/TopBar/TopSafeMargin"]
+[node name="HBox" type="HBoxContainer" parent="HUD/LeftDock/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
-[node name="ToolLabel" type="Label" parent="HUD/TopBar/TopSafeMargin/HBox"]
+[node name="CategoryTabs" type="VBoxContainer" parent="HUD/LeftDock/Margin/HBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-text = "⚡ Raise Land"
+theme_override_constants/separation = 4
+
+[node name="PowerScroll" type="ScrollContainer" parent="HUD/LeftDock/Margin/HBox"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 2
+vertical_scroll_mode = 0
+
+[node name="PowerGrid" type="HBoxContainer" parent="HUD/LeftDock/Margin/HBox/PowerScroll"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopInfo" type="PanelContainer" parent="HUD"]
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 320.0
+offset_bottom = 40.0
+
+[node name="Margin" type="MarginContainer" parent="HUD/TopInfo"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
+
+[node name="HBox" type="HBoxContainer" parent="HUD/TopInfo/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ToolLabel" type="Label" parent="HUD/TopInfo/Margin/HBox"]
+layout_mode = 2
+text = "Raise Land"
 clip_text = true
 
-[node name="PopLabel" type="Label" parent="HUD/TopBar/TopSafeMargin/HBox"]
+[node name="PopLabel" type="Label" parent="HUD/TopInfo/Margin/HBox"]
 layout_mode = 2
 text = "👥 0"
 
-[node name="TimeLabel" type="Label" parent="HUD/TopBar/TopSafeMargin/HBox"]
+[node name="TimeLabel" type="Label" parent="HUD/TopInfo/Margin/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 horizontal_alignment = 2
 text = "Year 1, Spring, Day 1"
 clip_text = true
 
-[node name="BottomBar" type="PanelContainer" parent="HUD"]
-anchors_preset = 12
+[node name="TimeDock" type="PanelContainer" parent="HUD"]
+anchors_preset = 3
+anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -100.0
-grow_horizontal = 2
+offset_left = -154.0
+offset_top = -52.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 0
 grow_vertical = 0
 
-[node name="BottomSafeMargin" type="MarginContainer" parent="HUD/BottomBar"]
+[node name="Margin" type="MarginContainer" parent="HUD/TimeDock"]
 layout_mode = 2
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 4
 
-[node name="VBox" type="VBoxContainer" parent="HUD/BottomBar/BottomSafeMargin"]
+[node name="HBox" type="HBoxContainer" parent="HUD/TimeDock/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="PrimaryRow" type="HBoxContainer" parent="HUD/BottomBar/BottomSafeMargin/VBox"]
+[node name="PauseBtn" type="TextureButton" parent="HUD/TimeDock/Margin/HBox"]
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-theme_override_constants/separation = 4
 
-[node name="PauseBtn" type="Button" parent="HUD/BottomBar/BottomSafeMargin/VBox/PrimaryRow"]
-custom_minimum_size = Vector2(36, 32)
+[node name="SpeedBtn" type="TextureButton" parent="HUD/TimeDock/Margin/HBox"]
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-text = "⏸"
 
-[node name="SpeedBtns" type="HBoxContainer" parent="HUD/BottomBar/BottomSafeMargin/VBox/PrimaryRow"]
+[node name="SpeedLabel" type="Label" parent="HUD/TimeDock/Margin/HBox"]
+layout_mode = 2
+size_flags_vertical = 1
+text = "1×"
+
+[node name="BrushPanel" type="PanelContainer" parent="HUD"]
+offset_left = 4.0
+offset_top = 500.0
+offset_right = 184.0
+offset_bottom = 568.0
+
+[node name="Margin" type="MarginContainer" parent="HUD/BrushPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
+
+[node name="VBox" type="VBoxContainer" parent="HUD/BrushPanel/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="SaveBtn" type="Button" parent="HUD/BottomBar/BottomSafeMargin/VBox/PrimaryRow"]
-layout_mode = 2
-text = "Save"
-
-[node name="LoadBtn" type="Button" parent="HUD/BottomBar/BottomSafeMargin/VBox/PrimaryRow"]
-layout_mode = 2
-text = "Load"
-
-[node name="ChronicleBtn" type="Button" parent="HUD/BottomBar/BottomSafeMargin/VBox/PrimaryRow"]
-layout_mode = 2
-text = "Log"
-
-[node name="ToolScroll" type="ScrollContainer" parent="HUD/BottomBar/BottomSafeMargin/VBox"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-size_flags_horizontal = 3
-horizontal_scroll_mode = 2
-vertical_scroll_mode = 0
-
-[node name="ToolBtns" type="HBoxContainer" parent="HUD/BottomBar/BottomSafeMargin/VBox/ToolScroll"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="SliderRow" type="HBoxContainer" parent="HUD/BottomBar/BottomSafeMargin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="BrushRadius" type="HSlider" parent="HUD/BottomBar/BottomSafeMargin/VBox/SliderRow"]
+[node name="BrushRadius" type="HSlider" parent="HUD/BrushPanel/Margin/VBox"]
 custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
-size_flags_horizontal = 3
 min_value = 1.0
 max_value = 50.0
 value = 8.0
 
-[node name="BrushStrength" type="HSlider" parent="HUD/BottomBar/BottomSafeMargin/VBox/SliderRow"]
+[node name="BrushStrength" type="HSlider" parent="HUD/BrushPanel/Margin/VBox"]
 custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
-size_flags_horizontal = 3
 max_value = 1.0
 step = 0.01
 value = 0.1

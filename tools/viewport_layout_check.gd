@@ -45,12 +45,15 @@ func _initialize() -> void:
 			await process_frame
 
 		hud.apply_responsive_layout()
-		var top_bar: Control = hud.get_node("TopBar")
-		var bottom_bar: Control = hud.get_node("BottomBar")
-		if top_bar.offset_bottom <= 0:
-			errors.append("%s: top bar height invalid" % vp_def["name"])
-		if bottom_bar.offset_top >= -8:
-			errors.append("%s: bottom bar not anchored to screen bottom" % vp_def["name"])
+		var top_info: Control = hud.get_node("TopInfo")
+		var time_dock: Control = hud.get_node("TimeDock")
+		var left_dock: Control = hud.get_node("LeftDock")
+		if top_info.size.y <= 0:
+			errors.append("%s: top info panel invalid size" % vp_def["name"])
+		if time_dock.size.y <= 0:
+			errors.append("%s: time dock invalid size" % vp_def["name"])
+		if left_dock.size.x <= 0 or left_dock.size.y <= 0:
+			errors.append("%s: left dock invalid size" % vp_def["name"])
 
 	_print_and_quit(errors)
 

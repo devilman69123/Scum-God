@@ -36,9 +36,10 @@ func _initialize() -> void:
 	var node_paths := [
 		"WorldManager", "SpawnManager", "GodToolManager", "VillageManager",
 		"GameCamera", "HUD",
-		"HUD/TopBar/TopSafeMargin/HBox/ToolLabel",
-		"HUD/BottomBar/BottomSafeMargin/VBox/PrimaryRow/PauseBtn",
-		"HUD/BottomBar/BottomSafeMargin/VBox/ToolScroll/ToolBtns",
+		"HUD/LeftDock/Margin/HBox/CategoryTabs",
+		"HUD/LeftDock/Margin/HBox/PowerScroll/PowerGrid",
+		"HUD/TopInfo/Margin/HBox/ToolLabel",
+		"HUD/TimeDock/Margin/HBox/PauseBtn",
 		"HUD/InspectPanel/MarginContainer/VBox/InspectText",
 		"HUD/RadialMenu", "HUD/ChroniclePanel", "HUD/VoidBackground",
 	]
