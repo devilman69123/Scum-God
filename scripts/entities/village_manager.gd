@@ -280,6 +280,10 @@ func remove_member(village_id: int, entity_id: int) -> void:
 	if villages.has(village_id):
 		villages[village_id].member_ids.erase(entity_id)
 
+func remove_building(village_id: int, building_id: int) -> void:
+	if villages.has(village_id):
+		villages[village_id].building_ids.erase(building_id)
+
 func get_village(village_id: int) -> Village:
 	if villages.has(village_id):
 		return villages[village_id]

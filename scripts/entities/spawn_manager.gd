@@ -581,6 +581,15 @@ func kill_entity(entity: SimEntity, cause: String) -> void:
 	_kill_entity(entity, cause)
 
 func remove_entity(id: int) -> void:
+	if not entities.has(id):
+		return
+	var entity: SimEntity = entities[id]
+	if entity.is_building():
+		for occupant_id in entity.occupants:
+			if entities.has(occupant_id):
+				entities[occupant_id].home_building_id = -1
+		if entity.village_id >= 0 and village_manager:
+			village_manager.remove_building(entity.village_id, id)
 	_remove_entity(id)
 
 func _kill_entity(entity: SimEntity, cause: String) -> void:

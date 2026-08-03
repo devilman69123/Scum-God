@@ -50,7 +50,11 @@ func _tick_active(village_manager: VillageManager, spawn_manager: Node2D, sim_ti
 		if end_tick > 0 and sim_tick >= end_tick:
 			continue
 		if disaster.get("id", "") == "plague":
-			_apply_plague_pulse(disaster, village_manager, spawn_manager)
+			var pulse_interval: int = int(disaster.get("effects", {}).get("pulse_interval_ticks", 40))
+			var last_pulse: int = int(disaster.get("last_pulse_tick", -pulse_interval))
+			if sim_tick - last_pulse >= pulse_interval:
+				disaster["last_pulse_tick"] = sim_tick
+				_apply_plague_pulse(disaster, village_manager, spawn_manager)
 		remaining.append(disaster)
 	active_disasters = remaining
 
@@ -95,6 +99,7 @@ func _trigger_disaster(def: Dictionary, village_manager: VillageManager, spawn_m
 			active_disasters.append(disaster)
 		"plague":
 			active_disasters.append(disaster)
+			disaster["last_pulse_tick"] = sim_tick
 			_apply_plague_pulse(disaster, village_manager, spawn_manager)
 		"wildfire":
 			_destroy_random_building(village, spawn_manager, float(effects.get("building_destroy_chance", 0.35)))

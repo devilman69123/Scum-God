@@ -15,7 +15,7 @@
       "name": "Plague",
       "weight": 2,
       "duration_ticks": 120,
-      "effects": {"human_damage": 30, "village_radius": 28}
+      "effects": {"human_damage": 30, "village_radius": 28, "pulse_interval_ticks": 40}
     },
     {
       "id": "wildfire",
