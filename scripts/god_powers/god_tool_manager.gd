@@ -193,3 +193,6 @@ func apply_tool_at(world_x: int, world_y: int) -> void:
 	var tool := get_current_tool()
 	if tool and world_manager:
 		tool.apply(world_manager, world_x, world_y, brush_radius, brush_strength)
+		var audio := get_node_or_null("/root/AudioManager")
+		if audio and audio.has_method("play_event"):
+			audio.play_event("tool")

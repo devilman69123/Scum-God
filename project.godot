@@ -26,6 +26,9 @@ NameGenerator="*res://scripts/systems/name_generator.gd"
 TimeManager="*res://scripts/systems/time_manager.gd"
 SocialManager="*res://scripts/systems/social_manager.gd"
 CivilizationManager="*res://scripts/systems/civilization_manager.gd"
+DynastyManager="*res://scripts/systems/dynasty_manager.gd"
+DisasterManager="*res://scripts/systems/disaster_manager.gd"
+AudioManager="*res://scripts/systems/audio_manager.gd"
 
 [display]
 

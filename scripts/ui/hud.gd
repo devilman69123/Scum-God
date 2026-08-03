@@ -429,8 +429,10 @@ func _on_chronicle_entry(_year: int, _text: String) -> void:
 		_refresh_chronicle()
 
 func _refresh_chronicle() -> void:
-	var entries := ChronicleManager.get_recent(20)
-	chronicle_text.text = "\n".join(entries)
+	if ChronicleManager.has_method("get_recent_formatted"):
+		chronicle_text.text = ChronicleManager.get_recent_formatted(20)
+	else:
+		chronicle_text.text = "\n".join(ChronicleManager.get_recent(20))
 
 func get_layout_mode() -> ScreenLayout.LayoutMode:
 	return _layout_mode

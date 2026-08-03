@@ -79,8 +79,12 @@ Main
 - [x] Tech tree with auto-research (agriculture, storage, trade, diplomacy)
 - [x] Diplomacy UI panel (Main tab → handshake button)
 
-### Phase 5 — Stories worth telling
-Chronicle polish, dynasties, disasters, globe curvature shader, sound.
+### Phase 5 — DONE
+- [x] Chronicle categories with color-coded BBCode in History panel
+- [x] Dynasties — family lines, succession bias, inspect + save/load
+- [x] Disasters — drought, plague, wildfire, blight (`data/disasters.json`)
+- [x] Globe curvature shader on terrain chunks
+- [x] Procedural SFX via AudioManager (birth, death, disaster, tool, building, trade)
 
 ### Phase 6 — Platform
 Scenario editor, mod loader, share codes.

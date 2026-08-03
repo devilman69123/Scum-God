@@ -106,20 +106,29 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 		chronicle.log_village_founded(village.name, center)
 	return village
 
+func _dynasty() -> Node:
+	return get_node_or_null("/root/DynastyManager")
+
 func pick_leader(village_id: int) -> int:
 	if not villages.has(village_id) or spawn_manager == null:
 		return -1
 	var village: Village = villages[village_id]
+	var ruling_dynasty := -1
+	if village.leader_id >= 0 and spawn_manager.get_entities().has(village.leader_id):
+		var current: SimEntity = spawn_manager.get_entities()[village.leader_id]
+		ruling_dynasty = current.dynasty_id
+	var dynasty_mgr := _dynasty()
 	var best_id := -1
-	var best_health := -1.0
+	var best_score := -1.0
 	for member_id in village.member_ids:
 		if not spawn_manager.get_entities().has(member_id):
 			continue
 		var entity: SimEntity = spawn_manager.get_entities()[member_id]
 		if not entity.is_human() or not entity.alive:
 			continue
-		if entity.health > best_health:
-			best_health = entity.health
+		var score: float = dynasty_mgr.leader_score(entity, ruling_dynasty) if dynasty_mgr else entity.health
+		if score > best_score:
+			best_score = score
 			best_id = member_id
 	if best_id < 0:
 		return -1
@@ -212,6 +221,13 @@ func add_member(village_id: int, entity_id: int) -> void:
 		return
 	if entity_id not in villages[village_id].member_ids:
 		villages[village_id].member_ids.append(entity_id)
+	if spawn_manager and spawn_manager.get_entities().has(entity_id):
+		var entity: SimEntity = spawn_manager.get_entities()[entity_id]
+		if entity.village_id < 0:
+			entity.village_id = village_id
+		var dynasty_mgr := _dynasty()
+		if dynasty_mgr and entity.is_human():
+			dynasty_mgr.assign_human(entity, self)
 
 func add_building(village_id: int, building_id: int) -> void:
 	if not villages.has(village_id):

@@ -97,7 +97,12 @@ func _sim_tick(dt: float) -> void:
 				entity.completed = true
 				entity.build_progress = entity.build_time
 				EventBus.building_completed.emit(entity.building_type, int(entity.position.x), int(entity.position.y))
-				ChronicleManager.log_building_completed(entity.building_type, entity.position)
+				var chronicle := get_node_or_null("/root/ChronicleManager")
+				if chronicle:
+					chronicle.log_building_completed(entity.building_type, entity.position)
+				var audio := get_node_or_null("/root/AudioManager")
+				if audio and audio.has_method("play_event"):
+					audio.play_event("building")
 		elif entity.is_mobile():
 			_update_needs(entity, dt)
 	_founding_tick_accum += 1
@@ -115,10 +120,16 @@ func _sim_tick(dt: float) -> void:
 	var civ := _civ()
 	if civ and village_manager:
 		civ.tick(village_manager, sim_tick_count)
+	var disasters := _disasters()
+	if disasters and village_manager:
+		disasters.tick(village_manager, self, sim_tick_count)
 	EventBus.sim_tick.emit(sim_tick_count)
 
 func _civ() -> Node:
 	return get_node_or_null("/root/CivilizationManager")
+
+func _disasters() -> Node:
+	return get_node_or_null("/root/DisasterManager")
 
 func _ai_tick(dt: float) -> void:
 	var ids: Array = entities.keys()
@@ -475,6 +486,9 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 					var civ := _civ()
 					if civ and village:
 						yield_amt = civ.get_farm_deposit_amount(village)
+					var disasters := _disasters()
+					if disasters and disasters.has_method("get_farm_yield_multiplier"):
+						yield_amt = maxi(1, int(round(yield_amt * disasters.get_farm_yield_multiplier())))
 					var added: int = village_manager.deposit(
 						building.village_id, "food", yield_amt
 					)
@@ -522,7 +536,12 @@ func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 	EventBus.entity_spawned.emit(entity.id)
 
 	if entity.is_human():
-		ChronicleManager.log_birth(entity.display_name, pos)
+		var chronicle := get_node_or_null("/root/ChronicleManager")
+		if chronicle:
+			chronicle.log_birth(entity.display_name, pos)
+		var audio := get_node_or_null("/root/AudioManager")
+		if audio and audio.has_method("play_event"):
+			audio.play_event("birth")
 
 	return entity
 
@@ -558,6 +577,12 @@ func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> 
 	EventBus.entity_spawned.emit(entity.id)
 	return entity
 
+func kill_entity(entity: SimEntity, cause: String) -> void:
+	_kill_entity(entity, cause)
+
+func remove_entity(id: int) -> void:
+	_remove_entity(id)
+
 func _kill_entity(entity: SimEntity, cause: String) -> void:
 	entity.alive = false
 	if entity.home_building_id >= 0 and entities.has(entity.home_building_id):
@@ -567,8 +592,15 @@ func _kill_entity(entity: SimEntity, cause: String) -> void:
 		village_manager.remove_member(entity.village_id, entity.id)
 		village_manager.on_leader_died(entity.village_id, entity.id)
 	if entity.is_human():
-		ChronicleManager.log_death(entity.display_name, cause)
-	EventBus.entity_died.emit(entity.id)
+		var chronicle := get_node_or_null("/root/ChronicleManager")
+		if chronicle:
+			chronicle.log_death(entity.display_name, cause)
+		var audio := get_node_or_null("/root/AudioManager")
+		if audio and audio.has_method("play_event"):
+			audio.play_event("death")
+	var bus := get_node_or_null("/root/EventBus")
+	if bus:
+		bus.entity_died.emit(entity.id)
 
 func _cleanup_dead_entities() -> void:
 	var to_remove: Array = []

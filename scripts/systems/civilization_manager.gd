@@ -230,6 +230,9 @@ func _emit_trade(a: VillageManager.Village, b: VillageManager.Village, a_id: int
 	var bus := get_node_or_null("/root/EventBus")
 	if bus:
 		bus.trade_completed.emit(a_id, b_id)
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio and audio.has_method("play_event"):
+		audio.play_event("trade")
 
 func get_religion_name(religion_id: String) -> String:
 	for entry in config.get("religions", []):

@@ -42,15 +42,15 @@ Scum-God/
     └── ui/         # HUD, inspect panel, radial menu
 ```
 
-## Current Status — Phase 4
+## Current Status — Phase 5
 
-Phase 3 (tribes, borders, raiding) is complete. Phase 4 adds civilization systems:
+Phase 4 (trade, religion, laws, tech, diplomacy) is complete. Phase 5 adds narrative and atmosphere:
 
-- **Trade** — villages with Trade Routes tech exchange food and wood when relations are good
-- **Religion** — each village follows a faith; shared religion improves relations
-- **Laws** — communal stores, open borders, war ban, tithe (data-driven in `data/civilization.json`)
-- **Tech tree** — villages earn research points and unlock irrigation, masonry, trade, envoys
-- **Diplomacy UI** — Main tab handshake button opens the diplomacy panel with tribes, laws, tech, and relation stances
+- **Chronicle polish** — categorized, color-coded history entries (war, trade, disaster, dynasty, etc.)
+- **Dynasties** — family lines with succession bias; shown in inspect panel
+- **Disasters** — drought, plague, wildfire, and blight (`data/disasters.json`)
+- **Globe shader** — terrain chunks curve toward the poles for a spherical-planet feel
+- **Sound** — procedural tones for births, deaths, tools, buildings, disasters, and trade
 
 See `AGENT_CONTEXT.md` for full vision, architecture, and development roadmap.
 

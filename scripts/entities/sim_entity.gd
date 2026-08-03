@@ -24,6 +24,7 @@ var job: String = ""
 var village_id: int = -1
 var home_building_id: int = -1
 var raid_target_village_id: int = -1
+var dynasty_id: int = -1
 
 # Building-specific
 var building_type: String = ""
@@ -122,6 +123,7 @@ func to_dict() -> Dictionary:
 		"village_id": village_id,
 		"home_building_id": home_building_id,
 		"raid_target_village_id": raid_target_village_id,
+		"dynasty_id": dynasty_id,
 		"building_type": building_type,
 		"build_progress": build_progress,
 		"build_time": build_time,
@@ -159,6 +161,7 @@ func from_dict(data: Dictionary) -> void:
 	village_id = data.get("village_id", -1)
 	home_building_id = data.get("home_building_id", -1)
 	raid_target_village_id = data.get("raid_target_village_id", -1)
+	dynasty_id = data.get("dynasty_id", -1)
 	building_type = data.get("building_type", "")
 	build_progress = data.get("build_progress", 0.0)
 	build_time = data.get("build_time", 0.0)

@@ -6,6 +6,7 @@ var biome_registry: BiomeRegistry
 var texture: ImageTexture
 var sprite: Sprite2D
 var _image: Image
+var _globe_shader: Shader = preload("res://shaders/globe_curvature.gdshader")
 
 func setup(c: ChunkData, registry: BiomeRegistry) -> void:
 	chunk = c
@@ -36,6 +37,12 @@ func _update_texture() -> void:
 			_paint_tile(lx, ly)
 	texture.set_image(_image)
 	sprite.texture = texture
+	var material := ShaderMaterial.new()
+	material.shader = _globe_shader
+	material.set_shader_parameter("planet_height", GameConfig.WORLD_HEIGHT * GameConfig.TILE_SIZE)
+	material.set_shader_parameter("world_pixel_y", position.y)
+	material.set_shader_parameter("curvature", 0.22)
+	sprite.material = material
 	chunk.dirty = false
 
 func _paint_tile(local_x: int, local_y: int) -> void:

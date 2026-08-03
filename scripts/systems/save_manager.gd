@@ -21,6 +21,8 @@ func save_game(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 		"names": NameGenerator.serialize(),
 		"social": _social().serialize() if _social() else {},
 		"civilization": _civ().serialize() if _civ() else {},
+		"dynasties": _dynasty().serialize() if _dynasty() else {},
+		"disasters": _disasters().serialize() if _disasters() else {},
 	}
 
 	var path := GameConfig.SAVE_PATH + slot + ".json"
@@ -71,6 +73,12 @@ func load_game(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 	var civ := _civ()
 	if civ:
 		civ.deserialize(data.get("civilization", {}))
+	var dynasty := _dynasty()
+	if dynasty:
+		dynasty.deserialize(data.get("dynasties", {}))
+	var disasters := _disasters()
+	if disasters:
+		disasters.deserialize(data.get("disasters", {}))
 
 	EventBus.game_loaded.emit(slot)
 	ChronicleManager.log_custom("The world was loaded from a save.")
@@ -94,3 +102,9 @@ func _social() -> Node:
 
 func _civ() -> Node:
 	return get_node_or_null("/root/CivilizationManager")
+
+func _dynasty() -> Node:
+	return get_node_or_null("/root/DynastyManager")
+
+func _disasters() -> Node:
+	return get_node_or_null("/root/DisasterManager")

@@ -1,0 +1,35 @@
+{
+  "check_interval_ticks": 200,
+  "base_chance_per_check": 0.04,
+  "min_village_members": 2,
+  "disasters": [
+    {
+      "id": "drought",
+      "name": "Drought",
+      "weight": 3,
+      "duration_ticks": 180,
+      "effects": {"farm_yield_multiplier": 0.5}
+    },
+    {
+      "id": "plague",
+      "name": "Plague",
+      "weight": 2,
+      "duration_ticks": 120,
+      "effects": {"human_damage": 30, "village_radius": 28}
+    },
+    {
+      "id": "wildfire",
+      "name": "Wildfire",
+      "weight": 2,
+      "duration_ticks": 0,
+      "effects": {"building_destroy_chance": 0.35}
+    },
+    {
+      "id": "blight",
+      "name": "Blight",
+      "weight": 2,
+      "duration_ticks": 0,
+      "effects": {"tree_destroy_count": 4}
+    }
+  ]
+}

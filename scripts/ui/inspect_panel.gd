@@ -45,9 +45,16 @@ func _on_inspect_entity(entity_id: int) -> void:
 		return
 	var entity: SimEntity = entities[entity_id]
 	var text: String = entity.summarize(village_manager)
-	if entity.is_human() and entity.village_id >= 0:
-		text += _format_village_civ(entity.village_id)
-		text += _format_village_relations(entity.village_id)
+	if entity.is_human():
+		if entity.dynasty_id >= 0:
+			var dynasty_mgr := get_node_or_null("/root/DynastyManager")
+			if dynasty_mgr:
+				var dynasty_name: String = dynasty_mgr.get_dynasty_name(entity.dynasty_id)
+				if dynasty_name != "":
+					text += "\nDynasty: %s" % dynasty_name
+		if entity.village_id >= 0:
+			text += _format_village_civ(entity.village_id)
+			text += _format_village_relations(entity.village_id)
 	inspect_label.text = text
 	visible = true
 
