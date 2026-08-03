@@ -9,6 +9,8 @@ extends Node2D
 
 var _seeded: bool = false
 var _allow_focus_pause: bool = false
+## When >= 0, used instead of randi() for deterministic startup (tests/tools).
+var startup_seed: int = -1
 
 func _ready() -> void:
 	# Connect and set up managers BEFORE generate_world emits world_generated
@@ -17,7 +19,8 @@ func _ready() -> void:
 	god_tool_manager.setup(world_manager, spawn_manager, village_manager, game_camera)
 	hud.setup(god_tool_manager, spawn_manager, world_manager, game_camera)
 	SaveManager.set_main(self)
-	world_manager.generate_world(randi())
+	var world_seed: int = startup_seed if startup_seed >= 0 else randi()
+	world_manager.generate_world(world_seed)
 	# Avoid pausing on spurious focus-out during window init (desktop/editor)
 	get_tree().create_timer(1.0).timeout.connect(func() -> void: _allow_focus_pause = true)
 

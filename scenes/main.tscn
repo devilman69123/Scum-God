@@ -200,7 +200,7 @@ layout_mode = 2
 
 [node name="ChronicleTitle" type="Label" parent="HUD/ChroniclePanel/Margin/VBox"]
 layout_mode = 2
-text = "📜 Chronicle"
+text = "📜 History"
 
 [node name="ChronicleText" type="RichTextLabel" parent="HUD/ChroniclePanel/Margin/VBox"]
 custom_minimum_size = Vector2(200, 200)

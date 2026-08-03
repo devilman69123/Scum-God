@@ -4,7 +4,6 @@ func _initialize() -> void:
 	var errors: Array = []
 	var warnings: Array = []
 
-	# Verify data files parse
 	for path in ["res://data/biomes.json", "res://data/spawn_tables.json", "res://data/buildings.json", "res://data/names.json"]:
 		var file := FileAccess.open(path, FileAccess.READ)
 		if file == null:
@@ -14,7 +13,10 @@ func _initialize() -> void:
 		if json.parse(file.get_as_text()) != OK:
 			errors.append("Invalid JSON: " + path)
 
-	# Load main scene
+	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager"]:
+		if root.get_node_or_null(autoload_name) == null:
+			errors.append("Autoload missing before scene load: " + autoload_name)
+
 	var scene: PackedScene = load("res://scenes/main.tscn")
 	if scene == null:
 		errors.append("Failed to load main.tscn")
@@ -27,12 +29,15 @@ func _initialize() -> void:
 		_print_and_quit(errors, warnings)
 		return
 
+	main.startup_seed = 12345
 	root.add_child(main)
-	# Allow _ready cascade + chunk renderer init
 	for i in 4:
 		await process_frame
 
-	# Node path checks
+	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager"]:
+		if root.get_node_or_null(autoload_name) == null:
+			errors.append("Autoload missing after scene load: " + autoload_name)
+
 	var node_paths := [
 		"WorldManager", "SpawnManager", "GodToolManager", "VillageManager",
 		"GameCamera", "HUD",
@@ -40,6 +45,7 @@ func _initialize() -> void:
 		"HUD/LeftDock/Margin/HBox/PowerScroll/PowerGrid",
 		"HUD/TopInfo/Margin/HBox/ToolLabel",
 		"HUD/TimeDock/Margin/HBox/PauseBtn",
+		"HUD/BrushPanel/Margin/VBox/BrushRadius",
 		"HUD/InspectPanel/MarginContainer/VBox/InspectText",
 		"HUD/RadialMenu", "HUD/ChroniclePanel", "HUD/VoidBackground",
 	]
@@ -50,6 +56,10 @@ func _initialize() -> void:
 	var wm = main.get_node("WorldManager")
 	if wm.get_child_count() < 64:
 		errors.append("Expected 64 chunk renderers, got %d" % wm.get_child_count())
+	if wm.world_data == null:
+		errors.append("WorldManager.world_data not initialized")
+	if wm.biome_registry == null or wm.biome_registry.biomes.is_empty():
+		errors.append("BiomeRegistry not loaded")
 
 	var sm = main.get_node("SpawnManager")
 	var humans: int = sm.get_human_count()
@@ -62,13 +72,28 @@ func _initialize() -> void:
 	if entities.is_empty():
 		errors.append("No entities in world at all")
 
+	var buildings := 0
+	for id in entities:
+		if entities[id].is_building():
+			buildings += 1
+	if buildings < 1:
+		errors.append("No starter buildings spawned")
+
+	var vm = main.get_node("VillageManager")
+	if vm.villages.is_empty():
+		errors.append("No starter village created")
+
 	var gtm = main.get_node("GodToolManager")
 	if gtm.tools.is_empty():
 		errors.append("GodToolManager has no tools")
+	elif gtm.tools.size() != 12:
+		warnings.append("Expected 12 god tools, got %d" % gtm.tools.size())
 
 	var camera: Camera2D = main.get_node("GameCamera")
 	if not camera.is_current():
 		warnings.append("GameCamera is not the current camera")
+	if camera.zoom.x <= 0:
+		errors.append("GameCamera zoom invalid")
 
 	var save_mgr = root.get_node_or_null("SaveManager")
 	if save_mgr == null:
@@ -86,6 +111,27 @@ func _initialize() -> void:
 		var mode_name: String = ScreenLayout.mode_name(hud.get_layout_mode())
 		if mode_name == "unknown":
 			warnings.append("HUD layout mode unresolved at default viewport size")
+
+		var tabs: VBoxContainer = hud.get_node("LeftDock/Margin/HBox/CategoryTabs")
+		if tabs.get_child_count() != 4:
+			errors.append("Expected 4 category tabs, got %d" % tabs.get_child_count())
+
+		var power_grid: HBoxContainer = hud.get_node("LeftDock/Margin/HBox/PowerScroll/PowerGrid")
+		if power_grid.get_child_count() < 4:
+			errors.append("Power grid missing tool buttons (got %d)" % power_grid.get_child_count())
+
+	for i in 12:
+		var tex: Texture2D = ToolIcons.get_tool_icon(i)
+		if tex == null or tex.get_width() <= 0:
+			errors.append("ToolIcons.get_tool_icon(%d) invalid" % i)
+
+	var chronicle_mgr = root.get_node_or_null("ChronicleManager")
+	if chronicle_mgr and chronicle_mgr.get_recent(1).is_empty():
+		warnings.append("Chronicle empty after startup (starter log may have failed)")
+
+	var time_mgr = root.get_node_or_null("TimeManager")
+	if time_mgr == null or time_mgr.get_time_label() == "":
+		errors.append("TimeManager returned empty time label")
 
 	_print_and_quit(errors, warnings)
 
