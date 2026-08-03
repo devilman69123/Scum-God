@@ -11,7 +11,7 @@ func save_game(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 		return false
 
 	var save_data := {
-		"version": "0.2.0",
+		"version": GameConfig.SAVE_VERSION,
 		"timestamp": Time.get_unix_time_from_system(),
 		"world": main_node.world_manager.serialize(),
 		"entities": main_node.spawn_manager.serialize(),
@@ -53,6 +53,10 @@ func load_game(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 		return false
 
 	var data: Dictionary = json.data
+	var version: String = data.get("version", "0.0.0")
+	if version != GameConfig.SAVE_VERSION:
+		push_warning("Save version %s differs from current %s — loading best-effort" % [version, GameConfig.SAVE_VERSION])
+
 	main_node.world_manager.deserialize(data.get("world", {}))
 	main_node.spawn_manager.deserialize(data.get("entities", {}))
 	main_node.village_manager.deserialize(data.get("villages", {}))

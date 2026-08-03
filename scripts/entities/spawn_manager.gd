@@ -5,12 +5,15 @@ var next_id: int = 0
 var spawn_defs: Dictionary = {}
 var building_defs: Dictionary = {}
 var world_manager: Node2D
+var village_manager: Node
 var ai_timer: float = 0.0
 var sim_timer: float = 0.0
 var sim_tick_count: int = 0
 var paused: bool = false
 var sim_speed: float = 1.0
 var sim_speed_index: int = 1
+var farm_cooldowns: Dictionary = {}
+var cleanup_timer: float = 0.0
 
 func _ready() -> void:
 	_load_spawn_tables()
@@ -18,24 +21,33 @@ func _ready() -> void:
 	EventBus.sim_paused.connect(_on_sim_paused)
 	EventBus.sim_speed_changed.connect(_on_sim_speed_changed)
 
-func setup(wm: Node2D) -> void:
+func setup(wm: Node2D, vm: Node = null) -> void:
 	world_manager = wm
+	village_manager = vm
 
 func _load_spawn_tables() -> void:
 	var file := FileAccess.open("res://data/spawn_tables.json", FileAccess.READ)
 	if file == null:
+		push_error("Failed to open spawn_tables.json")
 		return
 	var json := JSON.new()
-	json.parse(file.get_as_text())
+	var err := json.parse(file.get_as_text())
+	if err != OK:
+		push_error("Failed to parse spawn_tables.json")
+		return
 	for entry in json.data.get("entities", []):
 		spawn_defs[entry["type"]] = entry
 
 func _load_buildings() -> void:
 	var file := FileAccess.open("res://data/buildings.json", FileAccess.READ)
 	if file == null:
+		push_error("Failed to open buildings.json")
 		return
 	var json := JSON.new()
-	json.parse(file.get_as_text())
+	var err := json.parse(file.get_as_text())
+	if err != OK:
+		push_error("Failed to parse buildings.json")
+		return
 	for entry in json.data.get("buildings", []):
 		building_defs[entry["id"]] = entry
 
@@ -57,6 +69,11 @@ func _process(delta: float) -> void:
 	while ai_timer >= ai_interval:
 		ai_timer -= ai_interval
 		_ai_tick(ai_interval)
+
+	cleanup_timer += scaled_delta
+	if cleanup_timer >= GameConfig.DEAD_CLEANUP_INTERVAL:
+		cleanup_timer = 0.0
+		_cleanup_dead_entities()
 
 	queue_redraw()
 
@@ -88,18 +105,15 @@ func _update_needs(entity: SimEntity, dt: float) -> void:
 	entity.hunger = minf(entity.hunger + entity.hunger_rate * dt, 1.0)
 	entity.thirst = minf(entity.thirst + entity.thirst_rate * dt, 1.0)
 
-	# Warmth decay based on tile temperature
 	var tile_temp := _get_tile_temperature(entity)
 	var cold_factor := 1.0 - tile_temp
 	entity.warmth = maxf(entity.warmth - entity.warmth_decay * cold_factor * dt, 0.0)
 
-	# Shelter warmth bonus
 	if entity.home_building_id >= 0 and entities.has(entity.home_building_id):
 		var home: SimEntity = entities[entity.home_building_id]
 		if home.completed and home.warmth_bonus > 0.0:
 			entity.warmth = minf(entity.warmth + home.warmth_bonus * dt, 1.0)
 
-	# Death checks
 	if entity.hunger >= GameConfig.HUNGER_DEATH_THRESHOLD:
 		_kill_entity(entity, "starvation")
 	elif entity.thirst >= GameConfig.THIRST_DEATH_THRESHOLD:
@@ -113,10 +127,10 @@ func _get_tile_temperature(entity: SimEntity) -> float:
 	var tile: WorldTile = world_manager.get_world_data().get_tile(int(entity.position.x), int(entity.position.y))
 	if tile == null:
 		return 0.5
-	return tile.temperature
+	var season_mod := TimeManager.get_temperature_modifier()
+	return clampf(tile.temperature + season_mod, 0.0, 1.0)
 
 func _ai_decide(entity: SimEntity, dt: float) -> void:
-	# Priority: thirst > hunger > warmth > job > wander
 	if entity.thirst > 0.5:
 		var water := _find_nearest_water(entity)
 		if water != Vector2.INF:
@@ -134,6 +148,12 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 				entity.hunger = maxf(entity.hunger - 0.4, 0.0)
 				_remove_entity(food_id)
 			return
+		# Try village stockpile if no loose food
+		if entity.village_id >= 0 and village_manager:
+			var withdrawn: int = village_manager.withdraw(entity.village_id, "food", 1)
+			if withdrawn > 0:
+				entity.hunger = maxf(entity.hunger - 0.4, 0.0)
+				return
 
 	if entity.warmth < 0.3:
 		var shelter_id := _find_nearest_shelter(entity)
@@ -141,16 +161,13 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 			var shelter: SimEntity = entities[shelter_id]
 			_move_toward(entity, shelter.position, dt)
 			if entity.position.distance_to(shelter.position) < 6.0:
-				entity.home_building_id = shelter_id
-				entity.warmth = minf(entity.warmth + 0.3, 1.0)
+				_enter_shelter(entity, shelter)
 			return
 
-	# Job behavior
 	if entity.job == "farmer" and entity.village_id >= 0:
 		_do_farm_work(entity, dt)
 		return
 
-	# Wander
 	if not entity.has_target or entity.position.distance_to(entity.target_position) < 2.0:
 		entity.target_position = entity.position + Vector2(
 			randf_range(-30, 30), randf_range(-30, 30)
@@ -158,14 +175,40 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 		entity.has_target = true
 	_move_toward(entity, entity.target_position, dt)
 
+func _enter_shelter(entity: SimEntity, shelter: SimEntity) -> void:
+	entity.home_building_id = shelter.id
+	entity.warmth = minf(entity.warmth + 0.3, 1.0)
+	if entity.id not in shelter.occupants:
+		shelter.occupants.append(entity.id)
+
 func _move_toward(entity: SimEntity, target: Vector2, dt: float) -> void:
 	var dir := (target - entity.position).normalized()
 	var new_pos := entity.position + dir * entity.speed * dt
-	# Basic walkability check
 	var wx := int(new_pos.x)
 	var wy := int(new_pos.y)
-	if world_manager and world_manager.get_world_data().is_walkable(wx, wy):
+	if is_position_walkable(wx, wy):
 		entity.position = new_pos
+
+func is_position_walkable(wx: int, wy: int) -> bool:
+	if world_manager == null:
+		return true
+	if not world_manager.is_walkable(wx, wy):
+		return false
+	return not _has_blocking_entity_at(wx, wy)
+
+func _has_blocking_entity_at(wx: int, wy: int) -> bool:
+	for id in entities:
+		var other: SimEntity = entities[id]
+		if not other.alive and not other.is_building():
+			continue
+		if other.entity_type == SimEntity.EntityType.TREE:
+			if int(other.position.x) == wx and int(other.position.y) == wy:
+				return true
+		if other.is_building() and other.completed:
+			var half := int(other.size / GameConfig.TILE_SIZE / 2) + 1
+			if absi(int(other.position.x) - wx) <= half and absi(int(other.position.y) - wy) <= half:
+				return true
+	return false
 
 func _find_nearest_food(entity: SimEntity) -> int:
 	var best_id := -1
@@ -226,10 +269,12 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 			continue
 		_move_toward(entity, building.position, dt)
 		if entity.position.distance_to(building.position) < 8.0:
-			# Produce food at farm
-			var food := spawn_entity("FOOD", building.position + Vector2(randf_range(-2, 2), randf_range(-2, 2)))
-			if food:
-				food.nutrition = building.food_output
+			var now: float = Time.get_ticks_msec() / 1000.0
+			var last: float = farm_cooldowns.get(building.id, 0.0)
+			if now - last >= GameConfig.FARM_COOLDOWN:
+				farm_cooldowns[building.id] = now
+				if village_manager and building.village_id >= 0:
+					village_manager.deposit(building.village_id, "food", GameConfig.FARM_STOCKPILE_YIELD)
 		return
 
 func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
@@ -279,6 +324,13 @@ func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> SimEntity:
 	if not building_defs.has(building_id):
 		return null
+	var wx := int(pos.x)
+	var wy := int(pos.y)
+	if world_manager and not world_manager.is_walkable(wx, wy):
+		return null
+	if not is_position_walkable(wx, wy):
+		return null
+
 	var def: Dictionary = building_defs[building_id]
 	var entity := SimEntity.new(next_id)
 	next_id += 1
@@ -298,15 +350,27 @@ func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> 
 	entity.completed = false
 	entity.build_progress = 0.0
 	entities[entity.id] = entity
-	EventBus.building_placed.emit(building_id, int(pos.x), int(pos.y))
+	EventBus.building_placed.emit(building_id, wx, wy)
 	EventBus.entity_spawned.emit(entity.id)
 	return entity
 
 func _kill_entity(entity: SimEntity, cause: String) -> void:
 	entity.alive = false
+	if entity.home_building_id >= 0 and entities.has(entity.home_building_id):
+		var home: SimEntity = entities[entity.home_building_id]
+		home.occupants.erase(entity.id)
 	if entity.is_human():
 		ChronicleManager.log_death(entity.display_name, cause)
 	EventBus.entity_died.emit(entity.id)
+
+func _cleanup_dead_entities() -> void:
+	var to_remove: Array = []
+	for id in entities:
+		var entity: SimEntity = entities[id]
+		if not entity.alive and not entity.is_building():
+			to_remove.append(id)
+	for id in to_remove:
+		entities.erase(id)
 
 func _remove_entity(id: int) -> void:
 	if entities.has(id):
@@ -317,7 +381,7 @@ func get_entity_at(pos: Vector2, radius: float = 8.0) -> SimEntity:
 	var best_dist := radius
 	for id in entities:
 		var entity: SimEntity = entities[id]
-		if not entity.alive:
+		if not entity.alive and not entity.is_building():
 			continue
 		var dist := entity.position.distance_to(pos)
 		if dist < best_dist:
@@ -369,8 +433,7 @@ func _draw() -> void:
 				)
 		else:
 			draw_circle(draw_pos, entity.size / 2, entity.color)
-			# Need indicators
-			if entity.is_human():
+			if entity.is_human() and entity.alive:
 				var bar_y := draw_pos.y - entity.size / 2 - 4
 				draw_rect(Rect2(draw_pos.x - 4, bar_y, 8 * (1.0 - entity.hunger), 2), Color.GREEN)
 				draw_rect(Rect2(draw_pos.x - 4, bar_y - 3, 8 * (1.0 - entity.thirst), 2), Color.CYAN)
@@ -384,12 +447,17 @@ func serialize() -> Dictionary:
 		"next_id": next_id,
 		"entities": entity_list,
 		"sim_tick_count": sim_tick_count,
+		"farm_cooldowns": farm_cooldowns,
 	}
 
 func deserialize(data: Dictionary) -> void:
 	entities.clear()
+	farm_cooldowns.clear()
 	next_id = data.get("next_id", 0)
 	sim_tick_count = data.get("sim_tick_count", 0)
+	var raw_cooldowns: Dictionary = data.get("farm_cooldowns", {})
+	for key in raw_cooldowns:
+		farm_cooldowns[int(key)] = float(raw_cooldowns[key])
 	for entry in data.get("entities", []):
 		var entity := SimEntity.new()
 		entity.from_dict(entry)

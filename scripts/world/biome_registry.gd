@@ -11,31 +11,13 @@ func load_from_json(path: String) -> void:
 	var json := JSON.new()
 	var err := json.parse(file.get_as_text())
 	if err != OK:
-		push_error("Failed to parse biomes JSON")
+		push_error("Failed to parse biomes JSON: " + path)
 		return
 	var data: Dictionary = json.data
 	for biome in data.get("biomes", []):
 		biomes[biome["id"]] = biome
 
 func resolve_biome(elevation: float, moisture: float, temperature: float) -> String:
-	var best_id := "grassland"
-	var best_score := -1.0
-	for id in biomes:
-		var b: Dictionary = biomes[id]
-		if elevation < b.get("elevation_min", 0.0) or elevation > b.get("elevation_max", 1.0):
-			continue
-		if moisture < b.get("moisture_min", 0.0) or moisture > b.get("moisture_max", 1.0):
-			continue
-		if temperature < b.get("temperature_min", 0.0) or temperature > b.get("temperature_max", 1.0):
-			continue
-		var score := 1.0
-		if id == best_id:
-			best_score = score
-		else:
-			if score > best_score:
-				best_score = score
-				best_id = id
-	# Priority order for overlapping ranges
 	if elevation < GameConfig.SEA_LEVEL:
 		if elevation < 0.25:
 			return "deep_ocean"

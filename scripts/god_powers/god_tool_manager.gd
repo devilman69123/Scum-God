@@ -7,16 +7,27 @@ var brush_strength: float = GameConfig.DEFAULT_BRUSH_STRENGTH
 var world_manager: Node2D
 var spawn_manager: Node2D
 var village_manager: Node
+var game_camera: Camera2D
 var is_applying: bool = false
-var inspect_mode: bool = false
+
+# Mouse input
+var mouse_applying: bool = false
+
+# Touch input
+var touch_active: bool = false
+var touch_start_pos: Vector2 = Vector2.ZERO
+var touch_start_time: float = 0.0
+var touch_dragging: bool = false
+var touch_handled_by_menu: bool = false
 
 func _ready() -> void:
 	pass
 
-func setup(wm: Node2D, sm: Node2D, vm: Node) -> void:
+func setup(wm: Node2D, sm: Node2D, vm: Node, camera: Camera2D) -> void:
 	world_manager = wm
 	spawn_manager = sm
 	village_manager = vm
+	game_camera = camera
 	_init_tools()
 
 func _init_tools() -> void:
@@ -64,18 +75,22 @@ func set_brush_radius(r: float) -> void:
 func set_brush_strength(s: float) -> void:
 	brush_strength = clampf(s, 0.01, 1.0)
 
+func notify_radial_menu_opened() -> void:
+	touch_handled_by_menu = true
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			_apply_at_screen(mb.position)
-			is_applying = true
-		elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
-			is_applying = false
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_apply_at_screen(mb.position)
+				mouse_applying = true
+			else:
+				mouse_applying = false
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			_inspect_at_screen(mb.position)
 
-	if event is InputEventMouseMotion and is_applying:
+	if event is InputEventMouseMotion and mouse_applying:
 		var mm := event as InputEventMouseMotion
 		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_apply_at_screen(mm.position)
@@ -83,19 +98,49 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
-			_apply_at_screen(st.position)
-			is_applying = true
+			touch_active = true
+			touch_dragging = false
+			touch_handled_by_menu = false
+			touch_start_pos = st.position
+			touch_start_time = Time.get_ticks_msec() / 1000.0
 		else:
-			is_applying = false
+			_handle_touch_release(st.position)
 
-	if event is InputEventScreenDrag and is_applying:
+	if event is InputEventScreenDrag and touch_active:
 		var sd := event as InputEventScreenDrag
-		_apply_at_screen(sd.position)
+		if sd.position.distance_to(touch_start_pos) >= GameConfig.TOUCH_DRAG_THRESHOLD:
+			touch_dragging = true
+			_apply_at_screen(sd.position)
+
+func _handle_touch_release(pos: Vector2) -> void:
+	if not touch_active:
+		return
+	var elapsed := Time.get_ticks_msec() / 1000.0 - touch_start_time
+	if touch_handled_by_menu:
+		pass
+	elif touch_dragging:
+		pass
+	elif elapsed >= GameConfig.TOUCH_LONG_PRESS:
+		pass  # Radial menu handles long press via HUD
+	else:
+		_inspect_at_screen(pos)
+	touch_active = false
+	touch_dragging = false
+	touch_handled_by_menu = false
+
+func _screen_to_tile(screen_pos: Vector2) -> Vector2i:
+	if game_camera:
+		return game_camera.screen_to_tile(screen_pos)
+	# Fallback without camera
+	return Vector2i(
+		int(screen_pos.x / GameConfig.TILE_SIZE),
+		int(screen_pos.y / GameConfig.TILE_SIZE)
+	)
 
 func _apply_at_screen(screen_pos: Vector2) -> void:
 	if world_manager == null:
 		return
-	var world_pos: Vector2i = world_manager.get_tile_at_screen(screen_pos)
+	var world_pos: Vector2i = _screen_to_tile(screen_pos)
 	var tool := get_current_tool()
 	if tool:
 		tool.apply(world_manager, world_pos.x, world_pos.y, brush_radius, brush_strength)
@@ -103,7 +148,7 @@ func _apply_at_screen(screen_pos: Vector2) -> void:
 func _inspect_at_screen(screen_pos: Vector2) -> void:
 	if world_manager == null:
 		return
-	var world_pos: Vector2i = world_manager.get_tile_at_screen(screen_pos)
+	var world_pos: Vector2i = _screen_to_tile(screen_pos)
 	EventBus.inspect_tile.emit(world_pos.x, world_pos.y)
 
 	if spawn_manager:

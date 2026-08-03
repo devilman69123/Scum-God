@@ -14,6 +14,7 @@ func _ready() -> void:
 	var world_pixel_h := GameConfig.WORLD_HEIGHT * GameConfig.TILE_SIZE
 	position = Vector2(world_pixel_w / 2.0, world_pixel_h / 2.0)
 	zoom = Vector2(1.5, 1.5)
+	make_current()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -42,7 +43,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
-		if sd.index == 1:  # Second finger for pan
+		if sd.index == 1:
 			position -= sd.relative / zoom
 
 func _process(delta: float) -> void:
@@ -67,4 +68,11 @@ func _zoom_out() -> void:
 	zoom = Vector2(z, z)
 
 func screen_to_world(screen_pos: Vector2) -> Vector2:
-	return screen_pos / zoom + position - get_viewport_rect().size / 2.0 / zoom
+	return get_viewport().get_canvas_transform().affine_inverse() * screen_pos
+
+func screen_to_tile(screen_pos: Vector2) -> Vector2i:
+	var world_pos := screen_to_world(screen_pos)
+	return Vector2i(
+		int(world_pos.x / GameConfig.TILE_SIZE),
+		int(world_pos.y / GameConfig.TILE_SIZE)
+	)

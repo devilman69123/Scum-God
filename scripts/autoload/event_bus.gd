@@ -3,7 +3,7 @@ extends Node
 # World events
 signal world_generated
 signal tile_changed(world_x: int, world_y: int)
-signal chunk_dirty(chunk_x: int, chunk_y: int)
+signal chunk_dirty(chunk_x: int, chunk_y: int, local_x: int, local_y: int)
 
 # Entity events
 signal entity_spawned(entity_id: int)

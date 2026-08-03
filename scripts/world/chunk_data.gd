@@ -5,6 +5,7 @@ var chunk_x: int = 0
 var chunk_y: int = 0
 var tiles: Array = []
 var dirty: bool = true
+var modified: bool = false
 
 func _init(cx: int = 0, cy: int = 0) -> void:
 	chunk_x = cx
@@ -33,6 +34,10 @@ func set_tile(local_x: int, local_y: int, tile: WorldTile) -> void:
 		return
 	tiles[local_y][local_x] = tile
 	dirty = true
+	modified = true
+
+func mark_tile_dirty(local_x: int, local_y: int) -> void:
+	dirty = true
 
 func to_dict() -> Dictionary:
 	var tile_data: Array = []
@@ -56,3 +61,4 @@ func from_dict(data: Dictionary) -> void:
 				tiles[y][x].from_dict(tile_data[idx])
 			idx += 1
 	dirty = true
+	modified = true

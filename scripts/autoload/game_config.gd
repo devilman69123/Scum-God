@@ -34,6 +34,18 @@ const DAYS_PER_SEASON: int = 30
 # Save
 const SAVE_PATH: String = "user://saves/"
 const SAVE_SLOT_DEFAULT: String = "slot_1"
+const SAVE_VERSION: String = "0.2.1"
+
+# Farming
+const FARM_COOLDOWN: float = 8.0
+const FARM_STOCKPILE_YIELD: int = 1
+
+# Cleanup
+const DEAD_CLEANUP_INTERVAL: float = 30.0
+
+# Input
+const TOUCH_DRAG_THRESHOLD: float = 12.0
+const TOUCH_LONG_PRESS: float = 0.5
 
 # Sim speed multipliers
 const SIM_SPEEDS: Array = [0.0, 1.0, 3.0, 10.0]

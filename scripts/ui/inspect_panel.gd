@@ -27,7 +27,7 @@ func _on_inspect_tile(world_x: int, world_y: int) -> void:
 	text += "Moisture: %.2f\n" % tile.moisture
 	text += "Temperature: %.2f\n" % tile.temperature
 	text += "Fertility: %.2f\n" % tile.fertility
-	text += "Walkable: %s" % ("Yes" if registry.is_walkable(tile.biome_id) else "No")
+	text += "Walkable: %s" % ("Yes" if world_manager.is_walkable(world_x, world_y) else "No")
 	inspect_label.text = text
 	visible = true
 

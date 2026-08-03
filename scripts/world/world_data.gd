@@ -19,10 +19,10 @@ func get_tile(world_x: int, world_y: int) -> WorldTile:
 		return null
 	if world_x >= GameConfig.WORLD_WIDTH or world_y >= GameConfig.WORLD_HEIGHT:
 		return null
-	var cx := world_x / GameConfig.CHUNK_SIZE
-	var cy := world_y / GameConfig.CHUNK_SIZE
-	var lx := world_x % GameConfig.CHUNK_SIZE
-	var ly := world_y % GameConfig.CHUNK_SIZE
+	var cx: int = int(world_x / GameConfig.CHUNK_SIZE)
+	var cy: int = int(world_y / GameConfig.CHUNK_SIZE)
+	var lx: int = world_x % GameConfig.CHUNK_SIZE
+	var ly: int = world_y % GameConfig.CHUNK_SIZE
 	return get_chunk(cx, cy).get_tile(lx, ly)
 
 func set_tile(world_x: int, world_y: int, tile: WorldTile) -> void:
@@ -30,13 +30,25 @@ func set_tile(world_x: int, world_y: int, tile: WorldTile) -> void:
 		return
 	if world_x >= GameConfig.WORLD_WIDTH or world_y >= GameConfig.WORLD_HEIGHT:
 		return
-	var cx := world_x / GameConfig.CHUNK_SIZE
-	var cy := world_y / GameConfig.CHUNK_SIZE
-	var lx := world_x % GameConfig.CHUNK_SIZE
-	var ly := world_y % GameConfig.CHUNK_SIZE
+	var cx: int = int(world_x / GameConfig.CHUNK_SIZE)
+	var cy: int = int(world_y / GameConfig.CHUNK_SIZE)
+	var lx: int = world_x % GameConfig.CHUNK_SIZE
+	var ly: int = world_y % GameConfig.CHUNK_SIZE
 	get_chunk(cx, cy).set_tile(lx, ly, tile)
 	EventBus.tile_changed.emit(world_x, world_y)
-	EventBus.chunk_dirty.emit(cx, cy)
+	EventBus.chunk_dirty.emit(cx, cy, lx, ly)
+
+func mark_tile_dirty(world_x: int, world_y: int) -> void:
+	if world_x < 0 or world_y < 0:
+		return
+	if world_x >= GameConfig.WORLD_WIDTH or world_y >= GameConfig.WORLD_HEIGHT:
+		return
+	var cx: int = int(world_x / GameConfig.CHUNK_SIZE)
+	var cy: int = int(world_y / GameConfig.CHUNK_SIZE)
+	var lx: int = world_x % GameConfig.CHUNK_SIZE
+	var ly: int = world_y % GameConfig.CHUNK_SIZE
+	get_chunk(cx, cy).mark_tile_dirty(lx, ly)
+	EventBus.chunk_dirty.emit(cx, cy, lx, ly)
 
 func update_biome(world_x: int, world_y: int) -> void:
 	var tile := get_tile(world_x, world_y)
@@ -53,18 +65,22 @@ func is_walkable(world_x: int, world_y: int) -> bool:
 func get_biome_color(biome_id: String) -> Color:
 	return biome_registry.get_color(biome_id)
 
-func to_dict() -> Dictionary:
-	var chunk_data: Dictionary = {}
+func reset_modified_flags() -> void:
 	for key in chunks:
-		chunk_data[key] = chunks[key].to_dict()
-	return {"chunks": chunk_data}
+		chunks[key].modified = false
+
+func to_dict() -> Dictionary:
+	var modified_chunks: Dictionary = {}
+	for key in chunks:
+		if chunks[key].modified:
+			modified_chunks[key] = chunks[key].to_dict()
+	return {"modified_chunks": modified_chunks}
 
 func from_dict(data: Dictionary) -> void:
-	chunks.clear()
-	var chunk_data: Dictionary = data.get("chunks", {})
-	for key in chunk_data:
+	var modified_chunks: Dictionary = data.get("modified_chunks", {})
+	for key in modified_chunks:
 		var chunk := ChunkData.new()
-		chunk.from_dict(chunk_data[key])
+		chunk.from_dict(modified_chunks[key])
 		chunks[key] = chunk
 
 func get_all_dirty_chunks() -> Array:
