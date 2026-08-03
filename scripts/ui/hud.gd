@@ -74,7 +74,7 @@ func _setup_speed_buttons() -> void:
 func _setup_tool_buttons() -> void:
 	if god_tool_manager == null:
 		return
-	var quick_tools := [0, 1, 4, 9, 14]
+	var quick_tools := [0, 1, 4, 5, 9, 10, 11]  # raise, lower, human, animal, hut, farm, granary
 	for idx in quick_tools:
 		if idx < god_tool_manager.tools.size():
 			var tool: GodTool = god_tool_manager.tools[idx]

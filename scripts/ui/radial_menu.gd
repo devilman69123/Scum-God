@@ -7,7 +7,7 @@ var tool_manager: Node2D
 var visible_menu: bool = false
 var selected_index: int = -1
 
-const QUICK_TOOL_INDICES: Array = [0, 1, 2, 4, 5, 9, 14, 15]
+const QUICK_TOOL_INDICES: Array = [0, 1, 2, 4, 5, 9, 10, 11]
 
 signal tool_selected(index: int)
 

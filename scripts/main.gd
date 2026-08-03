@@ -7,24 +7,25 @@ extends Node2D
 @onready var game_camera: Camera2D = $GameCamera
 @onready var hud: CanvasLayer = $HUD
 
+var _seeded: bool = false
+var _allow_focus_pause: bool = false
+
 func _ready() -> void:
-	world_manager.generate_world(randi())
+	# Connect and set up managers BEFORE generate_world emits world_generated
+	EventBus.world_generated.connect(_on_world_generated)
 	spawn_manager.setup(world_manager, village_manager)
 	god_tool_manager.setup(world_manager, spawn_manager, village_manager, game_camera)
 	hud.setup(god_tool_manager, spawn_manager, world_manager)
 	SaveManager.set_main(self)
-
-	EventBus.world_generated.connect(_on_world_generated)
+	world_manager.generate_world(randi())
+	# Avoid pausing on spurious focus-out during window init (desktop/editor)
+	get_tree().create_timer(1.0).timeout.connect(func() -> void: _allow_focus_pause = true)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		_pause_sim(true)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and _allow_focus_pause:
 		_pause_sim(true)
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
-		pass  # Player resumes manually
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		pass
 
 func _pause_sim(paused: bool) -> void:
 	if spawn_manager:
@@ -32,6 +33,9 @@ func _pause_sim(paused: bool) -> void:
 	EventBus.sim_paused.emit(paused)
 
 func _on_world_generated() -> void:
+	if _seeded:
+		return
+	_seeded = true
 	_seed_starter_content()
 
 func _seed_starter_content() -> void:
@@ -39,28 +43,20 @@ func _seed_starter_content() -> void:
 	var cy := GameConfig.WORLD_HEIGHT / 2
 	var center := Vector2(cx, cy)
 
-	# Find walkable spawn point near center
-	var spawn_pos := _find_walkable_near(center, 30)
+	var spawn_pos := _find_walkable_near(center, 40)
 	if spawn_pos == Vector2.INF:
 		spawn_pos = center
 
-	for i in 5:
-		var offset := Vector2(randf_range(-8, 8), randf_range(-8, 8))
-		var pos := spawn_pos + offset
-		if spawn_manager.is_position_walkable(int(pos.x), int(pos.y)):
-			spawn_manager.spawn_entity("HUMAN", pos)
+	_spawn_humans(5, spawn_pos)
 
 	for i in 3:
-		var offset := Vector2(randf_range(-15, 15), randf_range(-15, 15))
-		spawn_manager.spawn_entity("ANIMAL", spawn_pos + offset)
+		spawn_manager.spawn_entity("ANIMAL", spawn_pos + Vector2(randf_range(-15, 15), randf_range(-15, 15)))
 
 	for i in 8:
-		var offset := Vector2(randf_range(-12, 12), randf_range(-12, 12))
-		spawn_manager.spawn_entity("FOOD", spawn_pos + offset)
+		spawn_manager.spawn_entity("FOOD", spawn_pos + Vector2(randf_range(-12, 12), randf_range(-12, 12)))
 
 	for i in 6:
-		var offset := Vector2(randf_range(-20, 20), randf_range(-20, 20))
-		var pos := spawn_pos + offset
+		var pos := spawn_pos + Vector2(randf_range(-20, 20), randf_range(-20, 20))
 		if spawn_manager.is_position_walkable(int(pos.x), int(pos.y)):
 			spawn_manager.spawn_entity("TREE", pos)
 
@@ -89,7 +85,26 @@ func _seed_starter_content() -> void:
 
 	ChronicleManager.log_custom("The world awakens. Five souls wander a new land.")
 
+func _spawn_humans(count: int, origin: Vector2) -> void:
+	var spawned := 0
+	var attempts := 0
+	var max_attempts := count * 30
+	while spawned < count and attempts < max_attempts:
+		attempts += 1
+		var pos := origin + Vector2(randf_range(-12, 12), randf_range(-12, 12))
+		if spawn_manager.is_position_walkable(int(pos.x), int(pos.y)):
+			spawn_manager.spawn_entity("HUMAN", pos)
+			spawned += 1
+	# Guaranteed fallback so the world is never empty
+	if spawned == 0:
+		var fallback := _find_walkable_near(origin, 60)
+		if fallback != Vector2.INF:
+			for i in count:
+				spawn_manager.spawn_entity("HUMAN", fallback + Vector2(i % 3, int(i / 3)))
+
 func _find_walkable_near(origin: Vector2, radius: int) -> Vector2:
+	if spawn_manager.is_position_walkable(int(origin.x), int(origin.y)):
+		return origin
 	for r in range(1, radius + 1):
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
