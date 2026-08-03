@@ -31,6 +31,15 @@ script = ExtResource("5_camera")
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("6_hud")
 
+[node name="VoidBackground" type="ColorRect" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.047, 0.039, 0.078, 1)
+
 [node name="DayNightOverlay" type="ColorRect" parent="HUD"]
 anchors_preset = 15
 anchor_right = 1.0
@@ -38,73 +47,79 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.05, 0.05, 0.2, 0)
+color = Color(0.06, 0.04, 0.14, 0)
 
-[node name="TopBar" type="HBoxContainer" parent="HUD"]
+[node name="TopBar" type="PanelContainer" parent="HUD"]
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 40.0
+offset_bottom = 44.0
 grow_horizontal = 2
 
-[node name="ToolLabel" type="Label" parent="HUD/TopBar"]
+[node name="HBox" type="HBoxContainer" parent="HUD/TopBar"]
+layout_mode = 2
+
+[node name="ToolLabel" type="Label" parent="HUD/TopBar/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Tool: Raise Land"
+text = "⚡ Raise Land"
 
-[node name="PopLabel" type="Label" parent="HUD/TopBar"]
+[node name="PopLabel" type="Label" parent="HUD/TopBar/HBox"]
 layout_mode = 2
-text = "Pop: 0"
+text = "👥 0"
 
-[node name="TimeLabel" type="Label" parent="HUD/TopBar"]
+[node name="TimeLabel" type="Label" parent="HUD/TopBar/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 horizontal_alignment = 2
 text = "Year 1, Spring, Day 1"
 
-[node name="BottomBar" type="HBoxContainer" parent="HUD"]
+[node name="BottomBar" type="PanelContainer" parent="HUD"]
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -50.0
+offset_top = -54.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="PauseBtn" type="Button" parent="HUD/BottomBar"]
+[node name="HBox" type="HBoxContainer" parent="HUD/BottomBar"]
+layout_mode = 2
+
+[node name="PauseBtn" type="Button" parent="HUD/BottomBar/HBox"]
 custom_minimum_size = Vector2(40, 30)
 layout_mode = 2
 text = "⏸"
 
-[node name="SpeedBtns" type="HBoxContainer" parent="HUD/BottomBar"]
+[node name="SpeedBtns" type="HBoxContainer" parent="HUD/BottomBar/HBox"]
 layout_mode = 2
 
-[node name="ToolBtns" type="HBoxContainer" parent="HUD/BottomBar"]
+[node name="ToolBtns" type="HBoxContainer" parent="HUD/BottomBar/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="BrushRadius" type="HSlider" parent="HUD/BottomBar"]
+[node name="BrushRadius" type="HSlider" parent="HUD/BottomBar/HBox"]
 custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 min_value = 1.0
 max_value = 50.0
 value = 8.0
 
-[node name="BrushStrength" type="HSlider" parent="HUD/BottomBar"]
+[node name="BrushStrength" type="HSlider" parent="HUD/BottomBar/HBox"]
 custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 max_value = 1.0
 step = 0.01
 value = 0.1
 
-[node name="SaveBtn" type="Button" parent="HUD/BottomBar"]
+[node name="SaveBtn" type="Button" parent="HUD/BottomBar/HBox"]
 layout_mode = 2
 text = "Save"
 
-[node name="LoadBtn" type="Button" parent="HUD/BottomBar"]
+[node name="LoadBtn" type="Button" parent="HUD/BottomBar/HBox"]
 layout_mode = 2
 text = "Load"
 
-[node name="ChronicleBtn" type="Button" parent="HUD/BottomBar"]
+[node name="ChronicleBtn" type="Button" parent="HUD/BottomBar/HBox"]
 layout_mode = 2
 text = "Log"
 
@@ -130,7 +145,7 @@ layout_mode = 2
 
 [node name="ChronicleTitle" type="Label" parent="HUD/ChroniclePanel/Margin/VBox"]
 layout_mode = 2
-text = "Chronicle"
+text = "📜 Chronicle"
 
 [node name="ChronicleText" type="RichTextLabel" parent="HUD/ChroniclePanel/Margin/VBox"]
 custom_minimum_size = Vector2(280, 400)
@@ -159,7 +174,7 @@ layout_mode = 2
 
 [node name="InspectTitle" type="Label" parent="HUD/InspectPanel/MarginContainer/VBox"]
 layout_mode = 2
-text = "Inspect"
+text = "🔍 Inspect"
 
 [node name="InspectText" type="RichTextLabel" parent="HUD/InspectPanel/MarginContainer/VBox"]
 custom_minimum_size = Vector2(220, 160)

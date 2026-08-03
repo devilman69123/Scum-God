@@ -13,7 +13,7 @@ func _ready() -> void:
 	var world_pixel_w := GameConfig.WORLD_WIDTH * GameConfig.TILE_SIZE
 	var world_pixel_h := GameConfig.WORLD_HEIGHT * GameConfig.TILE_SIZE
 	position = Vector2(world_pixel_w / 2.0, world_pixel_h / 2.0)
-	zoom = Vector2(1.5, 1.5)
+	zoom = Vector2(2.0, 2.0)
 	make_current()
 
 func _unhandled_input(event: InputEvent) -> void:

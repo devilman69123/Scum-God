@@ -418,26 +418,10 @@ func _draw() -> void:
 		var entity: SimEntity = entities[id]
 		if not entity.alive and not entity.is_building():
 			continue
-		var draw_pos := entity.position * GameConfig.TILE_SIZE
-		if entity.is_building():
-			var alpha := 0.5 if not entity.completed else 1.0
-			draw_rect(
-				Rect2(draw_pos - Vector2(entity.size / 2, entity.size / 2), Vector2(entity.size, entity.size)),
-				Color(entity.color, alpha)
-			)
-			if not entity.completed:
-				var progress := entity.build_progress / entity.build_time
-				draw_rect(
-					Rect2(draw_pos.x - entity.size / 2, draw_pos.y + entity.size / 2, entity.size * progress, 2),
-					Color.YELLOW
-				)
-		else:
-			draw_circle(draw_pos, entity.size / 2, entity.color)
-			if entity.is_human() and entity.alive:
-				var bar_y := draw_pos.y - entity.size / 2 - 4
-				draw_rect(Rect2(draw_pos.x - 4, bar_y, 8 * (1.0 - entity.hunger), 2), Color.GREEN)
-				draw_rect(Rect2(draw_pos.x - 4, bar_y - 3, 8 * (1.0 - entity.thirst), 2), Color.CYAN)
-				draw_rect(Rect2(draw_pos.x - 4, bar_y - 6, 8 * entity.warmth, 2), Color.ORANGE)
+		var draw_pos := entity.position * GameConfig.TILE_SIZE + Vector2(GameConfig.TILE_SIZE / 2.0, GameConfig.TILE_SIZE / 2.0)
+		EntityArt.draw_entity(self, entity, draw_pos)
+		if entity.is_human() and entity.alive:
+			EntityArt.draw_need_bars(self, draw_pos, entity)
 
 func serialize() -> Dictionary:
 	var entity_list: Array = []

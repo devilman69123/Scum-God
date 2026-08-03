@@ -7,7 +7,6 @@ var tool_manager: Node2D
 var visible_menu: bool = false
 var selected_index: int = -1
 
-# Quick-access tool indices (most used tools)
 const QUICK_TOOL_INDICES: Array = [0, 1, 2, 4, 5, 9, 14, 15]
 
 signal tool_selected(index: int)
@@ -48,20 +47,23 @@ func hide_menu() -> void:
 func _draw() -> void:
 	if not visible_menu:
 		return
-	draw_circle(center, radius + 12, Color(0, 0, 0, 0.7))
-	draw_arc(center, radius, 0, TAU, 48, Color(0.8, 0.7, 0.4, 0.9), 2.0)
+	# WorldBox-style golden ring menu
+	draw_circle(center, radius + 14, Color(0, 0, 0, 0.75))
+	draw_arc(center, radius + 4, 0, TAU, 64, Color("#5c4030"), 4.0)
+	draw_arc(center, radius, 0, TAU, 64, Color("#e8c048"), 2.0)
 
 	for i in buttons.size():
 		var btn: Dictionary = buttons[i]
 		var angle: float = btn["angle"]
 		var btn_pos := center + Vector2(cos(angle), sin(angle)) * radius * 0.62
 		var btn_radius := 28.0
-		var color := Color(0.25, 0.25, 0.35, 0.95) if i != selected_index else Color(0.65, 0.5, 0.15, 1.0)
+		var color := Color("#3d2c1e") if i != selected_index else Color("#6b4c28")
 		draw_circle(btn_pos, btn_radius, color)
+		draw_arc(btn_pos, btn_radius, 0, TAU, 24, Color("#8a6848"), 2.0)
 		var label: String = btn["name"]
 		if label.length() > 8:
 			label = label.substr(0, 7) + "…"
-		draw_string(ThemeDB.fallback_font, btn_pos - Vector2(20, -4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
+		draw_string(ThemeDB.fallback_font, btn_pos - Vector2(22, -4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#f0e4c8"))
 
 func _gui_input(event: InputEvent) -> void:
 	if not visible_menu:

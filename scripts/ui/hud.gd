@@ -1,18 +1,18 @@
 extends CanvasLayer
 
-@onready var tool_label: Label = $TopBar/ToolLabel
-@onready var pop_label: Label = $TopBar/PopLabel
-@onready var time_label: Label = $TopBar/TimeLabel
-@onready var brush_radius_slider: HSlider = $BottomBar/BrushRadius
-@onready var brush_strength_slider: HSlider = $BottomBar/BrushStrength
-@onready var pause_btn: Button = $BottomBar/PauseBtn
-@onready var speed_btns: HBoxContainer = $BottomBar/SpeedBtns
-@onready var tool_btns: HBoxContainer = $BottomBar/ToolBtns
-@onready var save_btn: Button = $BottomBar/SaveBtn
-@onready var load_btn: Button = $BottomBar/LoadBtn
+@onready var tool_label: Label = $TopBar/HBox/ToolLabel
+@onready var pop_label: Label = $TopBar/HBox/PopLabel
+@onready var time_label: Label = $TopBar/HBox/TimeLabel
+@onready var brush_radius_slider: HSlider = $BottomBar/HBox/BrushRadius
+@onready var brush_strength_slider: HSlider = $BottomBar/HBox/BrushStrength
+@onready var pause_btn: Button = $BottomBar/HBox/PauseBtn
+@onready var speed_btns: HBoxContainer = $BottomBar/HBox/SpeedBtns
+@onready var tool_btns: HBoxContainer = $BottomBar/HBox/ToolBtns
+@onready var save_btn: Button = $BottomBar/HBox/SaveBtn
+@onready var load_btn: Button = $BottomBar/HBox/LoadBtn
 @onready var chronicle_panel: PanelContainer = $ChroniclePanel
 @onready var chronicle_text: RichTextLabel = $ChroniclePanel/Margin/VBox/ChronicleText
-@onready var chronicle_toggle: Button = $BottomBar/ChronicleBtn
+@onready var chronicle_toggle: Button = $BottomBar/HBox/ChronicleBtn
 @onready var inspect_panel: PanelContainer = $InspectPanel
 @onready var radial_menu: Control = $RadialMenu
 @onready var day_night_overlay: ColorRect = $DayNightOverlay
@@ -23,13 +23,16 @@ var world_manager: Node2D
 var current_speed_index: int = 1
 var _speed_button_refs: Array = []
 
-# Touch long-press for radial menu
 var _touch_index: int = -1
 var _touch_start_pos: Vector2 = Vector2.ZERO
 var _touch_start_time: float = 0.0
 var _long_press_triggered: bool = false
 
 func _ready() -> void:
+	WorldboxTheme.apply_to_hud(self)
+	WorldboxTheme.style_slider(brush_radius_slider)
+	WorldboxTheme.style_slider(brush_strength_slider)
+
 	brush_radius_slider.value_changed.connect(_on_radius_changed)
 	brush_strength_slider.value_changed.connect(_on_strength_changed)
 	pause_btn.pressed.connect(_on_pause_pressed)
@@ -63,6 +66,7 @@ func _setup_speed_buttons() -> void:
 		btn.text = labels[i]
 		btn.custom_minimum_size = Vector2(40, 30)
 		btn.pressed.connect(_on_speed_button_pressed.bind(i))
+		WorldboxTheme.style_button(btn)
 		speed_btns.add_child(btn)
 		_speed_button_refs.append(btn)
 	_update_speed_button_styles()
@@ -78,17 +82,18 @@ func _setup_tool_buttons() -> void:
 			btn.text = tool.name.substr(0, 4)
 			btn.custom_minimum_size = Vector2(50, 30)
 			btn.pressed.connect(_on_quick_tool_pressed.bind(idx))
+			WorldboxTheme.style_button(btn)
 			tool_btns.add_child(btn)
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if spawn_manager:
-		pop_label.text = "Pop: %d" % spawn_manager.get_human_count()
+		pop_label.text = "👥 %d" % spawn_manager.get_human_count()
 	if TimeManager:
 		time_label.text = TimeManager.get_time_label()
 
 	if day_night_overlay and TimeManager:
 		var factor := 1.0 - TimeManager.get_day_night_factor()
-		day_night_overlay.color = Color(0.05, 0.05, 0.2, factor * 0.4)
+		day_night_overlay.color = Color(0.06, 0.04, 0.14, factor * 0.22)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -102,12 +107,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			if st.index == _touch_index:
 				_touch_index = -1
 				_long_press_triggered = false
-
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
 		if sd.index == _touch_index:
 			if sd.position.distance_to(_touch_start_pos) >= GameConfig.TOUCH_DRAG_THRESHOLD:
-				_touch_index = -1  # Cancel long press on drag
+				_touch_index = -1
 
 func _physics_process(_delta: float) -> void:
 	if _touch_index < 0 or _long_press_triggered:
@@ -164,7 +168,7 @@ func _on_speed_changed(_speed: float) -> void:
 func _update_speed_button_styles() -> void:
 	for i in _speed_button_refs.size():
 		var btn: Button = _speed_button_refs[i]
-		btn.modulate = Color(1.2, 1.2, 0.8) if i == current_speed_index else Color.WHITE
+		btn.modulate = Color(1.3, 1.15, 0.7) if i == current_speed_index else Color.WHITE
 
 func _on_quick_tool_pressed(index: int) -> void:
 	if god_tool_manager:
@@ -175,7 +179,7 @@ func _on_radial_tool_selected(index: int) -> void:
 		god_tool_manager.select_tool(index)
 
 func _on_tool_changed(tool_name: String) -> void:
-	tool_label.text = "Tool: " + tool_name
+	tool_label.text = "⚡ " + tool_name
 
 func _on_save_pressed() -> void:
 	SaveManager.save_game()

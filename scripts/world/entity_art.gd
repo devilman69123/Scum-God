@@ -1,0 +1,123 @@
+class_name EntityArt
+extends RefCounted
+
+# WorldBox-inspired pixel entity sprites.
+
+static func draw_entity(canvas: CanvasItem, entity: SimEntity, draw_pos: Vector2) -> void:
+	if entity.is_building():
+		_draw_building(canvas, entity, draw_pos)
+		return
+	match entity.entity_type:
+		SimEntity.EntityType.HUMAN:
+			_draw_human(canvas, entity, draw_pos)
+		SimEntity.EntityType.ANIMAL:
+			_draw_animal(canvas, entity, draw_pos)
+		SimEntity.EntityType.FOOD:
+			_draw_food(canvas, draw_pos)
+		SimEntity.EntityType.TREE:
+			_draw_tree(canvas, draw_pos, entity.id)
+		SimEntity.EntityType.ITEM:
+			_draw_item(canvas, draw_pos)
+		_:
+			canvas.draw_circle(draw_pos, 2, entity.color)
+
+static func _draw_human(canvas: CanvasItem, entity: SimEntity, pos: Vector2) -> void:
+	var body := Color("#f0d8b0")
+	var outline := Color("#2a1a10")
+	var shirt := Color("#4a8fd4") if entity.id % 2 == 0 else Color("#c44a4a")
+	# 5x5 pixel person with outline
+	var pixels: Array = [
+		[0, outline, body, outline, 0],
+		[outline, body, body, body, outline],
+		[outline, shirt, shirt, shirt, outline],
+		[0, outline, body, outline, 0],
+		[outline, 0, 0, 0, outline],
+	]
+	_draw_pixel_sprite(canvas, pos, pixels, 1.2)
+
+static func _draw_animal(canvas: CanvasItem, entity: SimEntity, pos: Vector2) -> void:
+	var fur := Color("#8b5a2b")
+	var belly := Color("#c48a50")
+	var outline := Color("#3a2010")
+	var pixels: Array = [
+		[0, outline, fur, outline, 0],
+		[outline, fur, fur, fur, outline],
+		[outline, fur, belly, fur, outline],
+		[0, outline, outline, outline, 0],
+	]
+	_draw_pixel_sprite(canvas, pos, pixels, 1.0)
+
+static func _draw_food(canvas: CanvasItem, pos: Vector2) -> void:
+	canvas.draw_circle(pos, 2.5, Color("#cc2222"))
+	canvas.draw_circle(pos + Vector2(-0.5, -0.5), 1.0, Color("#e84040"))
+	# Stem
+	canvas.draw_rect(Rect2(pos.x - 0.5, pos.y - 4, 1, 2), Color("#3a7a28"))
+
+static func _draw_tree(canvas: CanvasItem, pos: Vector2, seed: int) -> void:
+	var trunk := Color("#5c3d1e")
+	var leaves := Color("#2d8a28") if seed % 2 == 0 else Color("#3aa030")
+	canvas.draw_rect(Rect2(pos.x - 1, pos.y, 2, 4), trunk)
+	canvas.draw_circle(pos + Vector2(0, -2), 4, leaves)
+	canvas.draw_circle(pos + Vector2(-1, -3), 2, leaves.lightened(0.1))
+
+static func _draw_item(canvas: CanvasItem, pos: Vector2) -> void:
+	canvas.draw_rect(Rect2(pos.x - 2, pos.y - 2, 4, 4), Color("#b8a8d0"))
+	canvas.draw_rect(Rect2(pos.x - 1.5, pos.y - 1.5, 3, 3), Color("#d0c4e8"))
+
+static func _draw_building(canvas: CanvasItem, entity: SimEntity, pos: Vector2) -> void:
+	var alpha := 0.55 if not entity.completed else 1.0
+	var wall := Color(entity.color, alpha)
+	var roof := Color("#a83828", alpha)
+	var door := Color("#3a2010", alpha)
+	var w := 10.0
+	var h := 8.0
+	match entity.building_type:
+		"hut":
+			# House with triangle roof
+			var pts := PackedVector2Array([
+				pos + Vector2(-w / 2, 0),
+				pos + Vector2(0, -h * 0.8),
+				pos + Vector2(w / 2, 0),
+			])
+			canvas.draw_colored_polygon(pts, roof)
+			canvas.draw_rect(Rect2(pos.x - w / 2, pos.y - 1, w, h), wall)
+			canvas.draw_rect(Rect2(pos.x - 1.5, pos.y + 2, 3, 4), door)
+		"farm":
+			var soil := Color("#6b4a28", alpha)
+			var crop := Color("#5cb848", alpha)
+			canvas.draw_rect(Rect2(pos.x - 6, pos.y - 2, 12, 10), soil)
+			for i in 4:
+				canvas.draw_rect(Rect2(pos.x - 5 + i * 3, pos.y - 4, 2, 4), crop)
+		"granary":
+			canvas.draw_rect(Rect2(pos.x - 5, pos.y - 4, 10, 10), wall)
+			canvas.draw_rect(Rect2(pos.x - 6, pos.y - 5, 12, 3), roof)
+			canvas.draw_rect(Rect2(pos.x - 1, pos.y + 1, 2, 4), door)
+		_:
+			canvas.draw_rect(Rect2(pos - Vector2(5, 5), Vector2(10, 10)), wall)
+
+	if not entity.completed:
+		var progress := entity.build_progress / entity.build_time
+		canvas.draw_rect(Rect2(pos.x - 6, pos.y + 8, 12 * progress, 2), Color("#e8c848"))
+
+static func _draw_pixel_sprite(canvas: CanvasItem, center: Vector2, pixels: Array, scale: float) -> void:
+	var rows: int = pixels.size()
+	var cols: int = pixels[0].size() if rows > 0 else 0
+	var offset := Vector2(cols * scale / 2.0, rows * scale / 2.0)
+	for y in rows:
+		for x in cols:
+			var c = pixels[y][x]
+			if c is Color and c.a > 0.01:
+				canvas.draw_rect(
+					Rect2(center.x - offset.x + x * scale, center.y - offset.y + y * scale, scale, scale),
+					c
+				)
+
+static func draw_need_bars(canvas: CanvasItem, pos: Vector2, entity: SimEntity) -> void:
+	if not entity.is_human() or not entity.alive:
+		return
+	var bar_y := pos.y - 8
+	var bg := Color(0, 0, 0, 0.5)
+	canvas.draw_rect(Rect2(pos.x - 5, bar_y, 10, 2), bg)
+	canvas.draw_rect(Rect2(pos.x - 5, bar_y - 3, 10, 2), bg)
+	canvas.draw_rect(Rect2(pos.x - 5, bar_y, 10 * (1.0 - entity.hunger), 2), Color("#5cb848"))
+	canvas.draw_rect(Rect2(pos.x - 5, bar_y - 3, 10 * (1.0 - entity.thirst), 2), Color("#4a9fd4"))

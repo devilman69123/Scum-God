@@ -19,6 +19,7 @@ func setup(c: ChunkData, registry: BiomeRegistry) -> void:
 func _ready() -> void:
 	sprite = Sprite2D.new()
 	sprite.centered = false
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(sprite)
 	texture = ImageTexture.new()
 	_image = Image.create(
@@ -28,11 +29,6 @@ func _ready() -> void:
 		Image.FORMAT_RGBA8
 	)
 	_update_texture()
-
-func _tile_color(tile: WorldTile) -> Color:
-	var color := biome_registry.get_color(tile.biome_id)
-	var shade := 0.85 + tile.elevation * 0.15
-	return Color(color.r * shade, color.g * shade, color.b * shade)
 
 func _update_texture() -> void:
 	for ly in GameConfig.CHUNK_SIZE:
@@ -44,12 +40,11 @@ func _update_texture() -> void:
 
 func _paint_tile(local_x: int, local_y: int) -> void:
 	var tile: WorldTile = chunk.tiles[local_y][local_x]
-	var color := _tile_color(tile)
 	var px := local_x * GameConfig.TILE_SIZE
 	var py := local_y * GameConfig.TILE_SIZE
-	for ty in GameConfig.TILE_SIZE:
-		for tx in GameConfig.TILE_SIZE:
-			_image.set_pixel(px + tx, py + ty, color)
+	var world_x := chunk.chunk_x * GameConfig.CHUNK_SIZE + local_x
+	var world_y := chunk.chunk_y * GameConfig.CHUNK_SIZE + local_y
+	TileArt.paint_tile(_image, px, py, tile, biome_registry, world_x, world_y)
 
 func refresh() -> void:
 	if chunk.dirty:
