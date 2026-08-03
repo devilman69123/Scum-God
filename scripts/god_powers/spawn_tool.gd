@@ -18,4 +18,5 @@ func apply(world_manager: Node2D, world_x: int, world_y: int, radius: float, str
 	for i in count:
 		var offset := Vector2(randf_range(-radius, radius), randf_range(-radius, radius))
 		var pos := Vector2(world_x, world_y) + offset
-		spawn_manager.spawn_entity(spawn_type, pos)
+		if spawn_manager.is_position_walkable(int(pos.x), int(pos.y)):
+			spawn_manager.spawn_entity(spawn_type, pos)

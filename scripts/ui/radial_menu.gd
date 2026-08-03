@@ -7,9 +7,10 @@ var tool_manager: Node2D
 var visible_menu: bool = false
 var selected_index: int = -1
 
-const QUICK_TOOL_INDICES: Array = [0, 1, 2, 4, 5, 9, 10, 11]
+const QUICK_TOOL_INDICES: Array = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 
 signal tool_selected(index: int)
+signal menu_closed
 
 func _ready() -> void:
 	visible = false
@@ -43,6 +44,7 @@ func hide_menu() -> void:
 	visible_menu = false
 	selected_index = -1
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_closed.emit()
 
 func _draw() -> void:
 	if not visible_menu:
@@ -75,11 +77,13 @@ func _gui_input(event: InputEvent) -> void:
 		if not st.pressed:
 			_check_selection(st.position)
 			hide_menu()
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
 			_check_selection(mb.position)
 			hide_menu()
+			get_viewport().set_input_as_handled()
 
 func _check_selection(pos: Vector2) -> void:
 	for i in buttons.size():
@@ -90,6 +94,4 @@ func _check_selection(pos: Vector2) -> void:
 			selected_index = i
 			var tool_index: int = btn.get("tool_index", i)
 			tool_selected.emit(tool_index)
-			if tool_manager:
-				tool_manager.select_tool(tool_index)
 			return

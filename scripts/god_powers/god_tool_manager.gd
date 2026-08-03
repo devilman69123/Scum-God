@@ -19,6 +19,7 @@ var touch_start_pos: Vector2 = Vector2.ZERO
 var touch_start_time: float = 0.0
 var touch_dragging: bool = false
 var touch_handled_by_menu: bool = false
+var menu_blocking: bool = false
 
 func _ready() -> void:
 	pass
@@ -77,8 +78,16 @@ func set_brush_strength(s: float) -> void:
 
 func notify_radial_menu_opened() -> void:
 	touch_handled_by_menu = true
+	menu_blocking = true
+
+func notify_radial_menu_closed() -> void:
+	touch_handled_by_menu = false
+	menu_blocking = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if menu_blocking:
+		return
+
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -107,6 +116,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_handle_touch_release(st.position)
 
 	if event is InputEventScreenDrag and touch_active:
+		if touch_handled_by_menu or menu_blocking:
+			return
 		var sd := event as InputEventScreenDrag
 		if sd.position.distance_to(touch_start_pos) >= GameConfig.TOUCH_DRAG_THRESHOLD:
 			touch_dragging = true
@@ -127,6 +138,7 @@ func _handle_touch_release(pos: Vector2) -> void:
 	touch_active = false
 	touch_dragging = false
 	touch_handled_by_menu = false
+	menu_blocking = false
 
 func _screen_to_tile(screen_pos: Vector2) -> Vector2i:
 	if game_camera:

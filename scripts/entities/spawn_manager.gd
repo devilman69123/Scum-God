@@ -95,7 +95,10 @@ func _sim_tick(dt: float) -> void:
 	EventBus.sim_tick.emit(sim_tick_count)
 
 func _ai_tick(dt: float) -> void:
-	for id in entities:
+	var ids: Array = entities.keys()
+	for id in ids:
+		if not entities.has(id):
+			continue
 		var entity: SimEntity = entities[id]
 		if not entity.alive or not entity.is_mobile():
 			continue
@@ -112,7 +115,8 @@ func _update_needs(entity: SimEntity, dt: float) -> void:
 	if entity.home_building_id >= 0 and entities.has(entity.home_building_id):
 		var home: SimEntity = entities[entity.home_building_id]
 		if home.completed and home.warmth_bonus > 0.0:
-			entity.warmth = minf(entity.warmth + home.warmth_bonus * dt, 1.0)
+			if entity.position.distance_to(home.position) < 12.0:
+				entity.warmth = minf(entity.warmth + home.warmth_bonus * dt, 1.0)
 
 	if entity.hunger >= GameConfig.HUNGER_DEATH_THRESHOLD:
 		_kill_entity(entity, "starvation")
@@ -169,17 +173,24 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 		return
 
 	if not entity.has_target or entity.position.distance_to(entity.target_position) < 2.0:
-		entity.target_position = entity.position + Vector2(
-			randf_range(-30, 30), randf_range(-30, 30)
-		)
+		entity.target_position = _pick_wander_target(entity)
 		entity.has_target = true
 	_move_toward(entity, entity.target_position, dt)
 
 func _enter_shelter(entity: SimEntity, shelter: SimEntity) -> void:
+	if shelter.occupants.size() >= shelter.shelter_capacity:
+		return
 	entity.home_building_id = shelter.id
 	entity.warmth = minf(entity.warmth + 0.3, 1.0)
 	if entity.id not in shelter.occupants:
 		shelter.occupants.append(entity.id)
+
+func _pick_wander_target(entity: SimEntity) -> Vector2:
+	for _attempt in 12:
+		var candidate := entity.position + Vector2(randf_range(-30, 30), randf_range(-30, 30))
+		if is_position_walkable(int(candidate.x), int(candidate.y)):
+			return candidate
+	return entity.position
 
 func _move_toward(entity: SimEntity, target: Vector2, dt: float) -> void:
 	var dir := (target - entity.position).normalized()
@@ -239,6 +250,8 @@ func _find_nearest_water(entity: SimEntity) -> Vector2:
 			if tile == null:
 				continue
 			if tile.biome_id in ["shallow_water", "deep_ocean", "beach"]:
+				if not is_position_walkable(wx, wy):
+					continue
 				var dist := entity.position.distance_to(Vector2(wx, wy))
 				if dist < best_dist:
 					best_dist = dist
@@ -269,10 +282,10 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 			continue
 		_move_toward(entity, building.position, dt)
 		if entity.position.distance_to(building.position) < 8.0:
-			var now: float = Time.get_ticks_msec() / 1000.0
-			var last: float = farm_cooldowns.get(building.id, 0.0)
-			if now - last >= GameConfig.FARM_COOLDOWN:
-				farm_cooldowns[building.id] = now
+			var cooldown_ticks: int = int(GameConfig.FARM_COOLDOWN * GameConfig.SIM_TICK_RATE)
+			var last_tick: int = farm_cooldowns.get(building.id, -cooldown_ticks)
+			if sim_tick_count - last_tick >= cooldown_ticks:
+				farm_cooldowns[building.id] = sim_tick_count
 				if village_manager and building.village_id >= 0:
 					village_manager.deposit(building.village_id, "food", GameConfig.FARM_STOCKPILE_YIELD)
 		return
@@ -359,6 +372,8 @@ func _kill_entity(entity: SimEntity, cause: String) -> void:
 	if entity.home_building_id >= 0 and entities.has(entity.home_building_id):
 		var home: SimEntity = entities[entity.home_building_id]
 		home.occupants.erase(entity.id)
+	if entity.village_id >= 0 and village_manager:
+		village_manager.remove_member(entity.village_id, entity.id)
 	if entity.is_human():
 		ChronicleManager.log_death(entity.display_name, cause)
 	EventBus.entity_died.emit(entity.id)
@@ -441,8 +456,13 @@ func deserialize(data: Dictionary) -> void:
 	sim_tick_count = data.get("sim_tick_count", 0)
 	var raw_cooldowns: Dictionary = data.get("farm_cooldowns", {})
 	for key in raw_cooldowns:
-		farm_cooldowns[int(key)] = float(raw_cooldowns[key])
+		var val: float = float(raw_cooldowns[key])
+		# Migrate wall-clock cooldowns from older saves — treat as ready.
+		if val > float(sim_tick_count):
+			continue
+		farm_cooldowns[int(key)] = int(val)
 	for entry in data.get("entities", []):
 		var entity := SimEntity.new()
 		entity.from_dict(entry)
 		entities[entity.id] = entity
+		next_id = maxi(next_id, entity.id + 1)

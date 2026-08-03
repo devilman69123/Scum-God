@@ -46,6 +46,8 @@ func _on_chunk_dirty(chunk_x: int, chunk_y: int, local_x: int, local_y: int) -> 
 		renderer.refresh()
 
 func apply_brush(world_x: int, world_y: int, radius: float, strength: float, callback: Callable) -> void:
+	if radius <= 0.0:
+		return
 	var r := int(ceil(radius))
 	for dy in range(-r, r + 1):
 		for dx in range(-r, r + 1):

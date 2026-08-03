@@ -79,7 +79,8 @@ func summarize() -> String:
 	if is_building():
 		lines.append("Building: %s" % building_type)
 		if not completed:
-			lines.append("Progress: %.0f%%" % (build_progress / build_time * 100))
+			var denom: float = maxf(build_time, 0.001)
+			lines.append("Progress: %.0f%%" % (build_progress / denom * 100))
 		else:
 			lines.append("Status: Complete")
 	return "\n".join(lines)

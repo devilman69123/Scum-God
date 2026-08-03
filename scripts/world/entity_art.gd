@@ -96,7 +96,8 @@ static func _draw_building(canvas: CanvasItem, entity: SimEntity, pos: Vector2) 
 			canvas.draw_rect(Rect2(pos - Vector2(5, 5), Vector2(10, 10)), wall)
 
 	if not entity.completed:
-		var progress := entity.build_progress / entity.build_time
+		var denom: float = maxf(entity.build_time, 0.001)
+		var progress := entity.build_progress / denom
 		canvas.draw_rect(Rect2(pos.x - 6, pos.y + 8, 12 * progress, 2), Color("#e8c848"))
 
 static func _draw_pixel_sprite(canvas: CanvasItem, center: Vector2, pixels: Array, scale: float) -> void:

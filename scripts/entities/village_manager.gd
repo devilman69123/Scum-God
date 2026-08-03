@@ -63,10 +63,14 @@ func deposit(village_id: int, resource: String, amount: int) -> void:
 func withdraw(village_id: int, resource: String, amount: int) -> int:
 	if not villages.has(village_id):
 		return 0
-	var available: int = villages[village_id].stockpile.get(resource, 0)
+	var available: int = maxi(0, int(villages[village_id].stockpile.get(resource, 0)))
 	var taken := mini(available, amount)
 	villages[village_id].stockpile[resource] = available - taken
 	return taken
+
+func remove_member(village_id: int, entity_id: int) -> void:
+	if villages.has(village_id):
+		villages[village_id].member_ids.erase(entity_id)
 
 func get_village(village_id: int) -> Village:
 	if villages.has(village_id):

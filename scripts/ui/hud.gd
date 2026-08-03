@@ -48,6 +48,7 @@ var _selected_tool_index: int = 0
 var _category_tab_refs: Array = []
 var _power_btn_refs: Dictionary = {}
 var _icon_btn_size: int = 40
+var _last_camera_layout_mode: int = -1
 
 var _touch_index: int = -1
 var _touch_start_pos: Vector2 = Vector2.ZERO
@@ -80,6 +81,7 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null) -> void
 	game_camera = camera
 	inspect_panel.setup(wm, sm)
 	_selected_tool_index = gtm.current_tool_index
+	_sync_category_for_tool(_selected_tool_index)
 	_rebuild_power_grid()
 
 	var tool_names: Array = []
@@ -87,6 +89,8 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null) -> void
 		tool_names.append(tool.name)
 	radial_menu.setup(gtm, tool_names)
 	radial_menu.tool_selected.connect(_on_radial_tool_selected)
+	if not radial_menu.menu_closed.is_connected(_on_radial_menu_closed):
+		radial_menu.menu_closed.connect(_on_radial_menu_closed)
 	_update_brush_panel_visibility()
 	apply_responsive_layout()
 
@@ -121,7 +125,7 @@ func apply_responsive_layout() -> void:
 	brush_panel.position = Vector2(float(insets["left"]) + 4.0, time_dock.position.y - 72.0)
 	brush_panel.size = Vector2(brush_w, 68.0)
 
-	power_scroll.visible = not compact
+	power_scroll.visible = (not compact) or _current_category == 0
 	if compact:
 		tool_label.tooltip_text = "Long-press the map for god tools"
 
@@ -139,7 +143,10 @@ func apply_responsive_layout() -> void:
 
 	_resize_icon_buttons()
 	if game_camera and game_camera.has_method("apply_viewport_fit"):
-		game_camera.apply_viewport_fit()
+		var mode_key: int = int(_layout_mode)
+		if mode_key != _last_camera_layout_mode:
+			_last_camera_layout_mode = mode_key
+			game_camera.apply_viewport_fit()
 
 func _apply_inner_margin(mc: MarginContainer, pad: int) -> void:
 	mc.add_theme_constant_override("margin_left", pad)
@@ -233,15 +240,31 @@ func _update_power_selection_styles() -> void:
 		var btn: TextureButton = _power_btn_refs[tool_idx]
 		WorldboxTheme.style_icon_button(btn, tool_idx == _selected_tool_index)
 
+func _update_power_scroll_visibility() -> void:
+	power_scroll.visible = (not ScreenLayout.is_compact(_layout_mode)) or _current_category == 0
+
+func _sync_category_for_tool(tool_index: int) -> void:
+	for i in range(1, CATEGORIES.size()):
+		if tool_index in CATEGORIES[i]["tools"]:
+			_current_category = i
+			_update_category_tab_styles()
+			return
+	_current_category = 1
+	_update_category_tab_styles()
+
 func _update_brush_panel_visibility() -> void:
-	var show_brush := _current_category == 1
-	brush_panel.visible = show_brush
+	brush_panel.visible = _current_category == 1
+
+func _on_radial_menu_closed() -> void:
+	if god_tool_manager:
+		god_tool_manager.notify_radial_menu_closed()
 
 func _on_category_pressed(index: int) -> void:
 	_current_category = index
 	_update_category_tab_styles()
 	_rebuild_power_grid()
 	_update_brush_panel_visibility()
+	_update_power_scroll_visibility()
 
 func _on_power_pressed(tool_index: int) -> void:
 	if god_tool_manager:
@@ -311,8 +334,13 @@ func _on_pause_pressed() -> void:
 	if spawn_manager == null:
 		return
 	var new_paused: bool = not spawn_manager.paused
-	_set_paused(new_paused)
-	pause_btn.texture_normal = ToolIcons.get_ui_icon("play" if new_paused else "pause")
+	if new_paused:
+		_set_paused(true)
+	else:
+		if current_speed_index == 0:
+			_set_speed_index(1)
+		else:
+			_set_paused(false)
 
 func _on_speed_cycle_pressed() -> void:
 	var next := (current_speed_index + 1) % SPEED_LABELS.size()
@@ -337,24 +365,25 @@ func _set_paused(paused: bool) -> void:
 
 func _on_sim_paused(paused: bool) -> void:
 	pause_btn.texture_normal = ToolIcons.get_ui_icon("play" if paused else "pause")
+	if paused:
+		speed_label.text = "⏸"
+	elif spawn_manager:
+		speed_label.text = SPEED_LABELS[spawn_manager.sim_speed_index]
 
 func _on_speed_changed(_speed: float) -> void:
-	pass
+	if spawn_manager:
+		current_speed_index = spawn_manager.sim_speed_index
+		if not spawn_manager.paused:
+			speed_label.text = SPEED_LABELS[current_speed_index]
 
 func _on_radial_tool_selected(index: int) -> void:
 	if god_tool_manager:
 		god_tool_manager.select_tool(index)
 	_selected_tool_index = index
+	_sync_category_for_tool(index)
+	_rebuild_power_grid()
+	_update_brush_panel_visibility()
 	_update_power_selection_styles()
-	# Switch to matching category tab
-	for i in range(1, CATEGORIES.size()):
-		if index in CATEGORIES[i]["tools"]:
-			if _current_category != i:
-				_current_category = i
-				_update_category_tab_styles()
-				_rebuild_power_grid()
-				_update_brush_panel_visibility()
-			break
 
 func _on_tool_changed(tool_name: String) -> void:
 	tool_label.text = tool_name

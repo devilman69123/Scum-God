@@ -19,6 +19,7 @@ func _on_inspect_tile(world_x: int, world_y: int) -> void:
 		return
 	var tile: WorldTile = world_manager.get_world_data().get_tile(world_x, world_y)
 	if tile == null:
+		hide_panel()
 		return
 	var registry: BiomeRegistry = world_manager.get_biome_registry()
 	var text := "Tile (%d, %d)\n" % [world_x, world_y]
@@ -36,6 +37,7 @@ func _on_inspect_entity(entity_id: int) -> void:
 		return
 	var entities: Dictionary = spawn_manager.get_entities()
 	if not entities.has(entity_id):
+		hide_panel()
 		return
 	var entity: SimEntity = entities[entity_id]
 	inspect_label.text = entity.summarize()
