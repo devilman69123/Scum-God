@@ -19,6 +19,7 @@ func save_game(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 		"chronicle": ChronicleManager.serialize(),
 		"time": TimeManager.serialize(),
 		"names": NameGenerator.serialize(),
+		"social": _social().serialize() if _social() else {},
 	}
 
 	var path := GameConfig.SAVE_PATH + slot + ".json"
@@ -63,6 +64,9 @@ func load_game(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 	ChronicleManager.deserialize(data.get("chronicle", {}))
 	TimeManager.deserialize(data.get("time", {}))
 	NameGenerator.deserialize(data.get("names", {}))
+	var social := _social()
+	if social:
+		social.deserialize(data.get("social", {}))
 
 	EventBus.game_loaded.emit(slot)
 	ChronicleManager.log_custom("The world was loaded from a save.")
@@ -80,3 +84,6 @@ func delete_save(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 
 func set_main(node: Node) -> void:
 	main_node = node
+
+func _social() -> Node:
+	return get_node_or_null("/root/SocialManager")

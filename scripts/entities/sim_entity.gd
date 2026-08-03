@@ -23,6 +23,7 @@ var has_target: bool = false
 var job: String = ""
 var village_id: int = -1
 var home_building_id: int = -1
+var raid_target_village_id: int = -1
 
 # Building-specific
 var building_type: String = ""
@@ -60,7 +61,7 @@ func is_mobile() -> bool:
 func get_world_pos() -> Vector2i:
 	return Vector2i(int(position.x), int(position.y))
 
-func summarize() -> String:
+func summarize(village_manager: Node = null) -> String:
 	var lines: Array = []
 	if display_name != "":
 		lines.append(display_name)
@@ -75,7 +76,22 @@ func summarize() -> String:
 		if job != "":
 			lines.append("Job: %s" % job)
 		if village_id >= 0:
-			lines.append("Village: %d" % village_id)
+			if village_manager and village_manager.has_method("get_village"):
+				var village = village_manager.get_village(village_id)
+				if village:
+					lines.append("Village: %s" % village.name)
+					if village_manager.has_method("get_leader_name"):
+						var leader_name: String = village_manager.get_leader_name(village_id)
+						if leader_name != "":
+							lines.append("Leader: %s" % leader_name)
+				else:
+					lines.append("Village: %d" % village_id)
+			else:
+				lines.append("Village: %d" % village_id)
+		if job == "raider" and raid_target_village_id >= 0 and village_manager:
+			var target = village_manager.get_village(raid_target_village_id)
+			if target:
+				lines.append("Raiding: %s" % target.name)
 	if is_building():
 		lines.append("Building: %s" % building_type)
 		if not completed:
@@ -105,6 +121,7 @@ func to_dict() -> Dictionary:
 		"job": job,
 		"village_id": village_id,
 		"home_building_id": home_building_id,
+		"raid_target_village_id": raid_target_village_id,
 		"building_type": building_type,
 		"build_progress": build_progress,
 		"build_time": build_time,
@@ -141,6 +158,7 @@ func from_dict(data: Dictionary) -> void:
 	job = data.get("job", "")
 	village_id = data.get("village_id", -1)
 	home_building_id = data.get("home_building_id", -1)
+	raid_target_village_id = data.get("raid_target_village_id", -1)
 	building_type = data.get("building_type", "")
 	build_progress = data.get("build_progress", 0.0)
 	build_time = data.get("build_time", 0.0)

@@ -4,7 +4,7 @@ func _initialize() -> void:
 	var errors: Array = []
 	var warnings: Array = []
 
-	for path in ["res://data/biomes.json", "res://data/spawn_tables.json", "res://data/buildings.json", "res://data/names.json"]:
+	for path in ["res://data/biomes.json", "res://data/spawn_tables.json", "res://data/buildings.json", "res://data/names.json", "res://data/social.json"]:
 		var file := FileAccess.open(path, FileAccess.READ)
 		if file == null:
 			errors.append("Missing data file: " + path)
@@ -13,7 +13,7 @@ func _initialize() -> void:
 		if json.parse(file.get_as_text()) != OK:
 			errors.append("Invalid JSON: " + path)
 
-	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager"]:
+	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager"]:
 		if root.get_node_or_null(autoload_name) == null:
 			errors.append("Autoload missing before scene load: " + autoload_name)
 
@@ -34,7 +34,7 @@ func _initialize() -> void:
 	for i in 4:
 		await process_frame
 
-	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager"]:
+	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager"]:
 		if root.get_node_or_null(autoload_name) == null:
 			errors.append("Autoload missing after scene load: " + autoload_name)
 
@@ -82,6 +82,14 @@ func _initialize() -> void:
 	var vm = main.get_node("VillageManager")
 	if vm.villages.is_empty():
 		errors.append("No starter village created")
+	elif vm.get_leader_name(vm.villages.keys()[0]) == "":
+		warnings.append("Starter village has no elected leader yet")
+
+	var social_mgr = root.get_node_or_null("SocialManager")
+	if social_mgr == null:
+		errors.append("SocialManager autoload missing")
+	elif social_mgr.config.is_empty():
+		errors.append("SocialManager config not loaded")
 
 	var gtm = main.get_node("GodToolManager")
 	if gtm.tools.is_empty():

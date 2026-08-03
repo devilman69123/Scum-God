@@ -27,6 +27,10 @@ signal tool_changed(tool_name: String)
 signal inspect_tile(world_x: int, world_y: int)
 signal inspect_entity(entity_id: int)
 signal radial_menu_requested(screen_pos: Vector2)
+signal raid_started(attacker_village_id: int, defender_village_id: int)
+signal raid_resolved(attacker_village_id: int, defender_village_id: int, food_stolen: int)
+signal relation_changed(village_a: int, village_b: int, value: float)
+signal village_leader_changed(village_id: int, leader_id: int)
 
 # Save events
 signal game_saved(slot: String)

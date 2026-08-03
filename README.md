@@ -42,19 +42,16 @@ Scum-God/
     └── ui/         # HUD, inspect panel, radial menu
 ```
 
-## Current Status — Phase 2
+## Current Status — Phase 3
 
-Phase 1 (terrain, biomes, basic AI, god tools) and Phase 2 foundations are implemented:
+Phase 1 (terrain, biomes, basic AI, god tools) and Phase 2 (villages, buildings, save/load) are complete. Phase 3 adds tribes and conflict:
 
-- **Save/load** — full world + entity + village state to `user://saves/`
-- **Human names** — procedural name generator from `data/names.json`
-- **Chronicle log** — emergent history entries (births, deaths, villages, buildings)
-- **Needs** — hunger, thirst, warmth with shelter seeking
-- **Buildings** — hut (shelter), farm (food production), granary (storage)
-- **Villages** — stockpile, job assignment (farmer)
-- **Day/night + seasons** — time manager with overlay
-- **Sim speed** — pause, 1×, 3×, 10× controls
-- **Mobile radial menu** — long-press tool picker
+- **Leaders** — villages elect a leader (healthiest member); re-elected on death
+- **Territory** — village borders drawn on map; trespass builds grudges
+- **Relations** — pairwise trust/grudge graph between villages (`data/social.json`)
+- **Raiding** — hungry villages with bad relations send raiders to steal food
+- **Emergent founding** — unaffiliated human clusters form new villages
+- **Inspect** — entity panel shows village name, leader, and relations
 
 See `AGENT_CONTEXT.md` for full vision, architecture, and development roadmap.
 

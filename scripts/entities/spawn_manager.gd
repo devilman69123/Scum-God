@@ -14,6 +14,9 @@ var sim_speed: float = 1.0
 var sim_speed_index: int = 1
 var farm_cooldowns: Dictionary = {}
 var cleanup_timer: float = 0.0
+var _founding_tick_accum: int = 0
+var _village_ai_accum: int = 0
+var _active_raids: Dictionary = {}
 
 func _ready() -> void:
 	_load_spawn_tables()
@@ -26,6 +29,9 @@ func setup(wm: Node2D, vm: Node = null) -> void:
 	village_manager = vm
 	if village_manager and village_manager.has_method("set_spawn_manager"):
 		village_manager.set_spawn_manager(self)
+
+func _social() -> Node:
+	return get_node_or_null("/root/SocialManager")
 
 func _load_spawn_tables() -> void:
 	var file := FileAccess.open("res://data/spawn_tables.json", FileAccess.READ)
@@ -94,6 +100,18 @@ func _sim_tick(dt: float) -> void:
 				ChronicleManager.log_building_completed(entity.building_type, entity.position)
 		elif entity.is_mobile():
 			_update_needs(entity, dt)
+	_founding_tick_accum += 1
+	var social := _social()
+	var founding_interval: int = int(social.config.get("founding_check_interval_ticks", 80)) if social else 80
+	if founding_interval > 0 and _founding_tick_accum >= founding_interval:
+		_founding_tick_accum = 0
+		if village_manager:
+			village_manager.check_emergent_founding()
+	_village_ai_accum += 1
+	var village_ai_interval: int = int(social.config.get("village_ai_interval_ticks", 40)) if social else 40
+	if village_ai_interval > 0 and _village_ai_accum >= village_ai_interval:
+		_village_ai_accum = 0
+		_village_ai_tick()
 	EventBus.sim_tick.emit(sim_tick_count)
 
 func _ai_tick(dt: float) -> void:
@@ -105,6 +123,7 @@ func _ai_tick(dt: float) -> void:
 		if not entity.alive or not entity.is_mobile():
 			continue
 		_ai_decide(entity, dt)
+	_check_border_trespass()
 
 func _update_needs(entity: SimEntity, dt: float) -> void:
 	entity.hunger = minf(entity.hunger + entity.hunger_rate * dt, 1.0)
@@ -170,6 +189,17 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 				_enter_shelter(entity, shelter)
 			return
 
+	if entity.job == "raider" and entity.raid_target_village_id >= 0 and village_manager:
+		var target_village: VillageManager.Village = village_manager.get_village(entity.raid_target_village_id)
+		if target_village == null:
+			entity.job = ""
+			entity.raid_target_village_id = -1
+		else:
+			_move_toward(entity, target_village.center, dt)
+			if entity.position.distance_to(target_village.center) < 12.0:
+				_try_resolve_raid(entity.village_id, entity.raid_target_village_id)
+			return
+
 	if entity.job == "farmer" and entity.village_id >= 0:
 		_do_farm_work(entity, dt)
 		return
@@ -186,6 +216,117 @@ func _enter_shelter(entity: SimEntity, shelter: SimEntity) -> void:
 	entity.warmth = minf(entity.warmth + 0.3, 1.0)
 	if entity.id not in shelter.occupants:
 		shelter.occupants.append(entity.id)
+
+func _check_border_trespass() -> void:
+	if village_manager == null:
+		return
+	var social := _social()
+	for id in entities:
+		var entity: SimEntity = entities[id]
+		if not entity.is_human() or not entity.alive or entity.village_id < 0:
+			continue
+		for vid in village_manager.villages:
+			if vid == entity.village_id:
+				continue
+			var village: VillageManager.Village = village_manager.get_village(vid)
+			if village and village.contains_point(entity.position):
+				if social:
+					social.on_border_trespass(entity.village_id, vid, sim_tick_count)
+				break
+
+func _village_ai_tick() -> void:
+	if village_manager == null:
+		return
+	var social := _social()
+	for vid in village_manager.villages:
+		var village: VillageManager.Village = village_manager.get_village(vid)
+		if village == null:
+			continue
+		if sim_tick_count < village.raid_cooldown_until_tick:
+			continue
+		if village.mood == "raiding":
+			continue
+		var member_count: int = village_manager.get_live_member_count(vid)
+		if social == null:
+			continue
+		if member_count < int(social.config.get("raid_min_members", 2)):
+			continue
+		var food_need: int = int(social.config.get("raid_food_need_threshold", 8))
+		if int(village.stockpile.get("food", 0)) >= food_need:
+			continue
+		var target_id: int = social.find_raid_target(vid, village_manager)
+		if target_id < 0:
+			continue
+		_start_raid(vid, target_id)
+
+func _start_raid(attacker_id: int, defender_id: int) -> void:
+	if village_manager == null:
+		return
+	var social := _social()
+	var village: VillageManager.Village = village_manager.get_village(attacker_id)
+	if village == null:
+		return
+	var party_size: int = int(social.config.get("raid_party_size", 3)) if social else 3
+	var assigned := 0
+	for member_id in village.member_ids:
+		if assigned >= party_size:
+			break
+		if not entities.has(member_id):
+			continue
+		var entity: SimEntity = entities[member_id]
+		if not entity.is_human() or not entity.alive:
+			continue
+		entity.job = "raider"
+		entity.raid_target_village_id = defender_id
+		assigned += 1
+	if assigned == 0:
+		return
+	village.mood = "raiding"
+	_active_raids[attacker_id] = defender_id
+	EventBus.raid_started.emit(attacker_id, defender_id)
+
+func _try_resolve_raid(attacker_id: int, defender_id: int) -> void:
+	if _active_raids.get(attacker_id, -1) != defender_id:
+		return
+	if village_manager == null:
+		return
+	var social := _social()
+	var max_steal: int = int(social.config.get("raid_food_steal_max", 5)) if social else 5
+	var stolen: int = village_manager.withdraw(defender_id, "food", max_steal)
+	if stolen > 0:
+		village_manager.deposit(attacker_id, "food", stolen)
+	var attacker: VillageManager.Village = village_manager.get_village(attacker_id)
+	var defender: VillageManager.Village = village_manager.get_village(defender_id)
+	if attacker and defender:
+		var chronicle := get_node_or_null("/root/ChronicleManager")
+		if chronicle:
+			chronicle.log_raid(attacker.name, defender.name, stolen)
+	if social:
+		social.on_raid(attacker_id, defender_id, stolen)
+	var casualty_chance: float = float(social.config.get("raid_casualty_chance", 0.12)) if social else 0.12
+	if randf() < casualty_chance:
+		_raid_casualty(attacker_id, defender_id)
+	var cooldown: int = int(social.config.get("raid_cooldown_ticks", 300)) if social else 300
+	if attacker:
+		attacker.raid_cooldown_until_tick = sim_tick_count + cooldown
+		attacker.mood = "peaceful"
+	village_manager.clear_raiders(attacker_id)
+	_active_raids.erase(attacker_id)
+
+func _raid_casualty(attacker_id: int, defender_id: int) -> void:
+	var pool: Array = []
+	for vid in [attacker_id, defender_id]:
+		if not village_manager.villages.has(vid):
+			continue
+		for member_id in village_manager.villages[vid].member_ids:
+			if entities.has(member_id):
+				var entity: SimEntity = entities[member_id]
+				if entity.is_human() and entity.alive:
+					pool.append(entity)
+	if pool.is_empty():
+		return
+	var victim: SimEntity = pool[randi() % pool.size()]
+	_kill_entity(victim, "raid")
 
 func _pick_wander_target(entity: SimEntity) -> Vector2:
 	for _attempt in 12:
@@ -407,6 +548,7 @@ func _kill_entity(entity: SimEntity, cause: String) -> void:
 		home.occupants.erase(entity.id)
 	if entity.village_id >= 0 and village_manager:
 		village_manager.remove_member(entity.village_id, entity.id)
+		village_manager.on_leader_died(entity.village_id, entity.id)
 	if entity.is_human():
 		ChronicleManager.log_death(entity.display_name, cause)
 	EventBus.entity_died.emit(entity.id)
@@ -462,6 +604,14 @@ func _on_sim_speed_changed(speed: float) -> void:
 	sim_speed = speed
 
 func _draw() -> void:
+	if village_manager:
+		for vid in village_manager.villages:
+			var village: VillageManager.Village = village_manager.get_village(vid)
+			if village == null:
+				continue
+			var center_px := village.center * GameConfig.TILE_SIZE + Vector2(GameConfig.TILE_SIZE / 2.0, GameConfig.TILE_SIZE / 2.0)
+			var radius_px: float = village.territory_radius * GameConfig.TILE_SIZE
+			draw_arc(center_px, radius_px, 0, TAU, 64, Color(village.color, 0.35), 2.0)
 	for id in entities:
 		var entity: SimEntity = entities[id]
 		if not entity.alive and not entity.is_building():

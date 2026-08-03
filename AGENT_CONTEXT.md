@@ -55,7 +55,7 @@ Main
 ### Phase 1 — DONE
 256×256 world, 9 biomes, procedural generation, god tools, basic hunger AI, camera, HUD, inspect panel.
 
-### Phase 2 — IN PROGRESS (current)
+### Phase 2 — DONE
 - [x] Save/load
 - [x] Human names + chronicle log stub
 - [x] Shelter + thirst/warmth needs
@@ -64,8 +64,13 @@ Main
 - [x] Day/night + seasons
 - [x] Buildings: hut, farm, granary
 
-### Phase 3 — Tribes & conflict
-Emergent groups, trust/grudge graph, borders, raiding, leader selection.
+### Phase 3 — DONE
+- [x] Village leaders (health-based election)
+- [x] Territory borders + trespass grudges
+- [x] Trust/grudge graph between villages (`SocialManager`)
+- [x] Raiding (abstract food theft + casualties)
+- [x] Emergent village founding from unaffiliated clusters
+- [x] Social state in save/load + inspect panel relations
 
 ### Phase 4 — Civilizations
 Trade, religion, laws, tech tree, diplomacy UI.

@@ -24,6 +24,7 @@ SaveManager="*res://scripts/systems/save_manager.gd"
 ChronicleManager="*res://scripts/systems/chronicle_manager.gd"
 NameGenerator="*res://scripts/systems/name_generator.gd"
 TimeManager="*res://scripts/systems/time_manager.gd"
+SocialManager="*res://scripts/systems/social_manager.gd"
 
 [display]
 

@@ -25,6 +25,18 @@ func log_building_completed(building_type: String, pos: Vector2) -> void:
 func log_custom(text: String) -> void:
 	_add("Year %d: %s" % [get_year(), text])
 
+func log_leader_elected(village_name: String, leader_name: String) -> void:
+	_add("Year %d: %s became leader of %s." % [get_year(), leader_name, village_name])
+
+func log_raid(attacker_name: String, defender_name: String, food_stolen: int) -> void:
+	_add("Year %d: %s raided %s and stole %d food." % [get_year(), attacker_name, defender_name, food_stolen])
+
+func log_relation_shift(village_a: int, village_b: int, delta: float, reason: String) -> void:
+	if absf(delta) < 0.08:
+		return
+	var tone := "grew tense" if delta < 0 else "improved"
+	_add("Year %d: Relations between villages %d and %d %s (%s)." % [get_year(), village_a, village_b, tone, reason])
+
 func _add(text: String) -> void:
 	entries.append(text)
 	if entries.size() > MAX_ENTRIES:

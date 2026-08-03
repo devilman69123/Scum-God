@@ -86,7 +86,24 @@ func _seed_starter_content() -> void:
 				village_manager.assign_job(village.id, id, "farmer", spawn_manager)
 				farmer_count += 1
 
+	village_manager.pick_leader(village.id)
+
 	ChronicleManager.log_custom("The world awakens. Five souls wander a new land.")
+	_seed_rival_wanderers()
+
+func _seed_rival_wanderers() -> void:
+	var cx := GameConfig.WORLD_WIDTH / 2
+	var cy := GameConfig.WORLD_HEIGHT / 2
+	var offsets: Array = [Vector2(72, -48), Vector2(-68, 52)]
+	for offset in offsets:
+		var origin: Vector2 = Vector2(cx, cy) + offset
+		var cluster_center := _find_walkable_near(origin, 50)
+		if cluster_center == Vector2.INF:
+			continue
+		for i in 3:
+			var pos := cluster_center + Vector2(randf_range(-4, 4), randf_range(-4, 4))
+			if spawn_manager.is_position_walkable(int(pos.x), int(pos.y)):
+				spawn_manager.spawn_entity("HUMAN", pos)
 
 func _spawn_humans(count: int, origin: Vector2) -> void:
 	var spawned := 0

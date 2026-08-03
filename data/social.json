@@ -1,0 +1,18 @@
+{
+  "territory_radius_base": 24,
+  "trespass_grudge": 0.08,
+  "trespass_cooldown_ticks": 50,
+  "raid_grudge": 0.45,
+  "raid_cooldown_ticks": 300,
+  "raid_min_members": 2,
+  "raid_party_size": 3,
+  "raid_food_steal_max": 5,
+  "raid_food_need_threshold": 8,
+  "raid_relation_threshold": -0.15,
+  "raid_casualty_chance": 0.12,
+  "founding_min_humans": 3,
+  "founding_cluster_radius": 14,
+  "founding_min_distance": 40,
+  "founding_check_interval_ticks": 80,
+  "village_ai_interval_ticks": 40
+}

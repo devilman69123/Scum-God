@@ -80,7 +80,7 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null) -> void
 	spawn_manager = sm
 	world_manager = wm
 	game_camera = camera
-	inspect_panel.setup(wm, sm)
+	inspect_panel.setup(wm, sm, sm.village_manager if sm else null)
 	_selected_tool_index = gtm.current_tool_index
 	_sync_category_for_tool(_selected_tool_index)
 	_rebuild_power_grid()

@@ -1,6 +1,11 @@
 class_name VillageManager
 extends Node
 
+const VILLAGE_COLORS: Array = [
+	Color("#c44a4a"), Color("#4a8fd4"), Color("#5cb848"), Color("#e8c048"), Color("#9b59b6"),
+	Color("#e67e22"), Color("#1abc9c"),
+]
+
 var villages: Dictionary = {}
 var next_village_id: int = 0
 var spawn_manager: Node2D
@@ -12,6 +17,11 @@ class Village:
 	var member_ids: Array = []
 	var stockpile: Dictionary = {"food": 0, "wood": 0}
 	var building_ids: Array = []
+	var leader_id: int = -1
+	var territory_radius: float = 24.0
+	var color: Color = Color.WHITE
+	var mood: String = "peaceful"
+	var raid_cooldown_until_tick: int = 0
 
 	func to_dict() -> Dictionary:
 		return {
@@ -21,6 +31,11 @@ class Village:
 			"member_ids": member_ids,
 			"stockpile": stockpile,
 			"building_ids": building_ids,
+			"leader_id": leader_id,
+			"territory_radius": territory_radius,
+			"color": [color.r, color.g, color.b],
+			"mood": mood,
+			"raid_cooldown_until_tick": raid_cooldown_until_tick,
 		}
 
 	func from_dict(data: Dictionary) -> void:
@@ -31,9 +46,21 @@ class Village:
 		member_ids = data.get("member_ids", [])
 		stockpile = data.get("stockpile", {"food": 0, "wood": 0})
 		building_ids = data.get("building_ids", [])
+		leader_id = data.get("leader_id", -1)
+		territory_radius = data.get("territory_radius", 24.0)
+		var col: Array = data.get("color", [1, 1, 1])
+		color = Color(col[0], col[1], col[2])
+		mood = data.get("mood", "peaceful")
+		raid_cooldown_until_tick = data.get("raid_cooldown_until_tick", 0)
+
+	func contains_point(pos: Vector2) -> bool:
+		return pos.distance_to(center) <= territory_radius
 
 func set_spawn_manager(sm: Node2D) -> void:
 	spawn_manager = sm
+
+func _social() -> Node:
+	return get_node_or_null("/root/SocialManager")
 
 func create_village(center: Vector2, founder_name: String = "") -> Village:
 	var village := Village.new()
@@ -41,11 +68,106 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 	next_village_id += 1
 	village.name = founder_name + "'s Village" if founder_name != "" else "Village %d" % village.id
 	village.center = center
+	village.color = VILLAGE_COLORS[village.id % VILLAGE_COLORS.size()]
+	var social := _social()
+	if social:
+		village.territory_radius = float(social.config.get("territory_radius_base", 24))
 	villages[village.id] = village
+	pick_leader(village.id)
 	var chronicle := get_node_or_null("/root/ChronicleManager")
 	if chronicle:
 		chronicle.log_village_founded(village.name, center)
 	return village
+
+func pick_leader(village_id: int) -> int:
+	if not villages.has(village_id) or spawn_manager == null:
+		return -1
+	var village: Village = villages[village_id]
+	var best_id := -1
+	var best_health := -1.0
+	for member_id in village.member_ids:
+		if not spawn_manager.get_entities().has(member_id):
+			continue
+		var entity: SimEntity = spawn_manager.get_entities()[member_id]
+		if not entity.is_human() or not entity.alive:
+			continue
+		if entity.health > best_health:
+			best_health = entity.health
+			best_id = member_id
+	if best_id < 0:
+		return -1
+	var old_leader: int = village.leader_id
+	village.leader_id = best_id
+	if old_leader != best_id:
+		var bus := get_node_or_null("/root/EventBus")
+		if bus:
+			bus.village_leader_changed.emit(village_id, best_id)
+		var chronicle := get_node_or_null("/root/ChronicleManager")
+		if chronicle:
+			var leader_name: String = spawn_manager.get_entities()[best_id].display_name
+			chronicle.log_leader_elected(village.name, leader_name)
+	return best_id
+
+func get_live_member_count(village_id: int) -> int:
+	if not villages.has(village_id) or spawn_manager == null:
+		return 0
+	var count := 0
+	for member_id in villages[village_id].member_ids:
+		if spawn_manager.get_entities().has(member_id):
+			var entity: SimEntity = spawn_manager.get_entities()[member_id]
+			if entity.is_human() and entity.alive:
+				count += 1
+	return count
+
+func get_leader_name(village_id: int) -> String:
+	if not villages.has(village_id) or spawn_manager == null:
+		return ""
+	var village: Village = villages[village_id]
+	if village.leader_id < 0 or not spawn_manager.get_entities().has(village.leader_id):
+		return ""
+	return spawn_manager.get_entities()[village.leader_id].display_name
+
+func check_emergent_founding() -> void:
+	if spawn_manager == null:
+		return
+	var social := _social()
+	if social == null:
+		return
+	var min_humans: int = int(social.config.get("founding_min_humans", 3))
+	var cluster_r: float = float(social.config.get("founding_cluster_radius", 14))
+	var min_dist: float = float(social.config.get("founding_min_distance", 40))
+	var unaffiliated: Array = []
+	for id in spawn_manager.get_entities():
+		var entity: SimEntity = spawn_manager.get_entities()[id]
+		if entity.is_human() and entity.alive and entity.village_id < 0:
+			unaffiliated.append(entity)
+	if unaffiliated.size() < min_humans:
+		return
+	for seed_entity in unaffiliated:
+		var cluster: Array = []
+		for other in unaffiliated:
+			if seed_entity.position.distance_to(other.position) <= cluster_r:
+				cluster.append(other)
+		if cluster.size() < min_humans:
+			continue
+		var centroid := Vector2.ZERO
+		for e in cluster:
+			centroid += e.position
+		centroid /= float(cluster.size())
+		var too_close := false
+		for vid in villages:
+			if centroid.distance_to(villages[vid].center) < min_dist:
+				too_close = true
+				break
+		if too_close:
+			continue
+		var founder: SimEntity = cluster[0]
+		var village := create_village(centroid, founder.display_name)
+		for e in cluster:
+			e.village_id = village.id
+			add_member(village.id, e.id)
+		pick_leader(village.id)
+		return
 
 func get_nearest_village_id(pos: Vector2) -> int:
 	var best_id := -1
@@ -118,13 +240,30 @@ func get_village(village_id: int) -> Village:
 func assign_job(village_id: int, entity_id: int, job: String, sm: Node) -> void:
 	if not villages.has(village_id):
 		return
-	var entities: Dictionary = sm.get_entities()
-	if not entities.has(entity_id):
+	var entity_map: Dictionary = sm.get_entities()
+	if not entity_map.has(entity_id):
 		return
-	var entity: SimEntity = entities[entity_id]
+	var entity: SimEntity = entity_map[entity_id]
 	entity.job = job
 	entity.village_id = village_id
 	add_member(village_id, entity_id)
+
+func on_leader_died(village_id: int, entity_id: int) -> void:
+	if not villages.has(village_id):
+		return
+	if villages[village_id].leader_id == entity_id:
+		pick_leader(village_id)
+
+func clear_raiders(village_id: int) -> void:
+	if spawn_manager == null or not villages.has(village_id):
+		return
+	for member_id in villages[village_id].member_ids:
+		if spawn_manager.get_entities().has(member_id):
+			var entity: SimEntity = spawn_manager.get_entities()[member_id]
+			if entity.job == "raider":
+				entity.job = ""
+				entity.raid_target_village_id = -1
+	villages[village_id].mood = "peaceful"
 
 func serialize() -> Dictionary:
 	var village_list: Array = []
@@ -141,4 +280,10 @@ func deserialize(data: Dictionary) -> void:
 	for entry in data.get("villages", []):
 		var village := Village.new()
 		village.from_dict(entry)
+		if village.territory_radius <= 0:
+			var social := _social()
+			if social:
+				village.territory_radius = float(social.config.get("territory_radius_base", 24))
+		if village.color == Color.WHITE and village.id >= 0:
+			village.color = VILLAGE_COLORS[village.id % VILLAGE_COLORS.size()]
 		villages[village.id] = village
