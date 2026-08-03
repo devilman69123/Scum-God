@@ -55,6 +55,7 @@ func _initialize() -> void:
 	village2.tech_unlocked.append("trade_1")
 	village.tech_unlocked.append("trade_1")
 	vm.deposit(village_id, "food", 2)
+	vm.deposit(village_id, "wood", 5)
 	vm.deposit(village2.id, "food", 20)
 	vm.deposit(village2.id, "wood", 10)
 	var social = root.get_node("SocialManager")

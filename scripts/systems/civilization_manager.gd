@@ -143,7 +143,10 @@ func _tick_trade(village_manager: VillageManager, sim_tick: int) -> void:
 			continue
 		if _execute_trade(vid, partner_id, village_manager, food_amt, wood_amt):
 			_trade_cooldowns[key] = sim_tick
-			social.modify_relation(vid, partner_id, float(config.get("trade_relation_bonus", 0.05)), "trade")
+			var bonus: float = float(config.get("trade_relation_bonus", 0.05))
+			bonus += get_relation_bonus(village)
+			bonus += get_relation_bonus(village_manager.get_village(partner_id))
+			social.modify_relation(vid, partner_id, bonus, "trade")
 
 func _find_trade_partner(village_id: int, village_manager: VillageManager, social: Node, min_relation: float) -> int:
 	var village: VillageManager.Village = village_manager.get_village(village_id)
@@ -189,30 +192,44 @@ func _execute_trade(a_id: int, b_id: int, village_manager: VillageManager, food_
 	var a_wood: int = int(a.stockpile.get("wood", 0))
 	var b_food: int = int(b.stockpile.get("food", 0))
 	var b_wood: int = int(b.stockpile.get("wood", 0))
-	var traded := false
-	if a_food < 6 and b_food >= food_amt + 2:
-		var taken: int = village_manager.withdraw(b_id, "food", food_amt)
-		if taken > 0:
-			village_manager.deposit(a_id, "food", taken)
-			village_manager.deposit(b_id, "wood", wood_amt)
-			village_manager.withdraw(a_id, "wood", mini(a_wood, wood_amt))
-			traded = true
-	elif a_wood < 4 and b_wood >= wood_amt + 1:
-		var taken_wood: int = village_manager.withdraw(b_id, "wood", wood_amt)
-		if taken_wood > 0:
-			village_manager.deposit(a_id, "wood", taken_wood)
-			var food_taken: int = village_manager.withdraw(a_id, "food", food_amt)
-			if food_taken > 0:
-				village_manager.deposit(b_id, "food", food_taken)
-			traded = true
-	if traded:
-		var chronicle := get_node_or_null("/root/ChronicleManager")
-		if chronicle:
-			chronicle.log_trade(a.name, b.name)
-		var bus := get_node_or_null("/root/EventBus")
-		if bus:
-			bus.trade_completed.emit(a_id, b_id)
-	return traded
+
+	# A buys food by paying wood.
+	if a_food < 6 and b_food >= food_amt + 2 and a_wood >= wood_amt:
+		var wood_paid: int = village_manager.withdraw(a_id, "wood", wood_amt)
+		if wood_paid < wood_amt:
+			return false
+		var food_taken: int = village_manager.withdraw(b_id, "food", food_amt)
+		if food_taken <= 0:
+			village_manager.deposit(a_id, "wood", wood_paid)
+			return false
+		village_manager.deposit(a_id, "food", food_taken)
+		village_manager.deposit(b_id, "wood", wood_paid)
+		_emit_trade(a, b, a_id, b_id)
+		return true
+
+	# A buys wood by paying food.
+	if a_wood < 4 and b_wood >= wood_amt + 1 and a_food >= food_amt:
+		var food_paid: int = village_manager.withdraw(a_id, "food", food_amt)
+		if food_paid < food_amt:
+			return false
+		var wood_taken: int = village_manager.withdraw(b_id, "wood", wood_amt)
+		if wood_taken <= 0:
+			village_manager.deposit(a_id, "food", food_paid)
+			return false
+		village_manager.deposit(a_id, "wood", wood_taken)
+		village_manager.deposit(b_id, "food", food_paid)
+		_emit_trade(a, b, a_id, b_id)
+		return true
+
+	return false
+
+func _emit_trade(a: VillageManager.Village, b: VillageManager.Village, a_id: int, b_id: int) -> void:
+	var chronicle := get_node_or_null("/root/ChronicleManager")
+	if chronicle:
+		chronicle.log_trade(a.name, b.name)
+	var bus := get_node_or_null("/root/EventBus")
+	if bus:
+		bus.trade_completed.emit(a_id, b_id)
 
 func get_religion_name(religion_id: String) -> String:
 	for entry in config.get("religions", []):
