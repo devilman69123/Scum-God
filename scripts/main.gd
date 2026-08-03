@@ -17,7 +17,7 @@ func _ready() -> void:
 	EventBus.world_generated.connect(_on_world_generated)
 	spawn_manager.setup(world_manager, village_manager)
 	god_tool_manager.setup(world_manager, spawn_manager, village_manager, game_camera)
-	hud.setup(god_tool_manager, spawn_manager, world_manager, game_camera)
+	hud.setup(god_tool_manager, spawn_manager, world_manager, game_camera, village_manager)
 	SaveManager.set_main(self)
 	var world_seed: int = startup_seed if startup_seed >= 0 else randi()
 	world_manager.generate_world(world_seed)

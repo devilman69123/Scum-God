@@ -22,6 +22,17 @@ class Village:
 	var color: Color = Color.WHITE
 	var mood: String = "peaceful"
 	var raid_cooldown_until_tick: int = 0
+	var religion_id: String = ""
+	var faith: float = 0.35
+	var laws: Array = []
+	var tech_unlocked: Array = []
+	var tech_points: int = 0
+
+	func has_law(law_id: String) -> bool:
+		return law_id in laws
+
+	func has_tech(tech_id: String) -> bool:
+		return tech_id in tech_unlocked
 
 	func to_dict() -> Dictionary:
 		return {
@@ -36,6 +47,11 @@ class Village:
 			"color": [color.r, color.g, color.b],
 			"mood": mood,
 			"raid_cooldown_until_tick": raid_cooldown_until_tick,
+			"religion_id": religion_id,
+			"faith": faith,
+			"laws": laws,
+			"tech_unlocked": tech_unlocked,
+			"tech_points": tech_points,
 		}
 
 	func from_dict(data: Dictionary) -> void:
@@ -52,6 +68,11 @@ class Village:
 		color = Color(col[0], col[1], col[2])
 		mood = data.get("mood", "peaceful")
 		raid_cooldown_until_tick = data.get("raid_cooldown_until_tick", 0)
+		religion_id = data.get("religion_id", "")
+		faith = data.get("faith", 0.35)
+		laws = data.get("laws", [])
+		tech_unlocked = data.get("tech_unlocked", [])
+		tech_points = data.get("tech_points", 0)
 
 	func contains_point(pos: Vector2) -> bool:
 		return pos.distance_to(center) <= territory_radius
@@ -61,6 +82,9 @@ func set_spawn_manager(sm: Node2D) -> void:
 
 func _social() -> Node:
 	return get_node_or_null("/root/SocialManager")
+
+func _civ() -> Node:
+	return get_node_or_null("/root/CivilizationManager")
 
 func create_village(center: Vector2, founder_name: String = "") -> Village:
 	var village := Village.new()
@@ -73,6 +97,9 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 	if social:
 		village.territory_radius = float(social.config.get("territory_radius_base", 24))
 	villages[village.id] = village
+	var civ := _civ()
+	if civ:
+		civ.init_village(village, self)
 	pick_leader(village.id)
 	var chronicle := get_node_or_null("/root/ChronicleManager")
 	if chronicle:
@@ -198,6 +225,11 @@ func get_resource_capacity(village_id: int, resource: String) -> int:
 	if resource != "food":
 		return 99999
 	var cap: int = GameConfig.BASE_FOOD_STORAGE
+	var civ := _civ()
+	if civ:
+		var village: Village = get_village(village_id)
+		if village:
+			cap += civ.get_food_storage_bonus(village)
 	if spawn_manager == null:
 		return cap
 	var entity_map: Dictionary = spawn_manager.get_entities()
@@ -286,4 +318,8 @@ func deserialize(data: Dictionary) -> void:
 				village.territory_radius = float(social.config.get("territory_radius_base", 24))
 		if village.color == Color.WHITE and village.id >= 0:
 			village.color = VILLAGE_COLORS[village.id % VILLAGE_COLORS.size()]
+		if village.religion_id == "":
+			var civ := _civ()
+			if civ:
+				civ.init_village(village, self)
 		villages[village.id] = village

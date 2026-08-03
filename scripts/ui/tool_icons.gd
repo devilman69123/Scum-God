@@ -56,6 +56,7 @@ static func get_ui_icon(icon_id: String) -> Texture2D:
 		"save": _draw_save(img)
 		"load": _draw_load(img)
 		"chronicle": _draw_scroll(img)
+		"diplomacy": _draw_diplomacy(img)
 		"inspect": _draw_inspect(img)
 		_: _draw_unknown(img)
 	var tex := ImageTexture.create_from_image(img)
@@ -259,6 +260,16 @@ static func _draw_scroll(img: Image) -> void:
 	_rect(img, 10, 10, 4, 1, ink)
 	_rect(img, 10, 12, 5, 1, ink)
 	_rect(img, 10, 14, 3, 1, ink)
+
+static func _draw_diplomacy(img: Image) -> void:
+	var gold := Color("#e8c048")
+	var cream := Color("#f0e4c8")
+	_rect(img, 6, 11, 5, 2, cream)
+	_rect(img, 13, 11, 5, 2, cream)
+	_px(img, 11, 10, gold); _px(img, 12, 10, gold)
+	_px(img, 11, 11, gold); _px(img, 12, 11, gold)
+	_px(img, 11, 12, gold); _px(img, 12, 12, gold)
+	_px(img, 11, 13, gold); _px(img, 12, 13, gold)
 
 static func _draw_inspect(img: Image) -> void:
 	var glass := Color("#7ec8f0")

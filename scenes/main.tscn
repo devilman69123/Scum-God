@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3 uid="uid://scumgod_main"]
+[gd_scene load_steps=10 format=3 uid="uid://scumgod_main"]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/world/world_manager.gd" id="2_world"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/ui/inspect_panel.gd" id="7_inspect"]
 [ext_resource type="Script" path="res://scripts/ui/radial_menu.gd" id="8_radial"]
 [ext_resource type="Script" path="res://scripts/entities/village_manager.gd" id="9_village"]
+[ext_resource type="Script" path="res://scripts/ui/diplomacy_panel.gd" id="10_diplomacy"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -203,6 +204,38 @@ layout_mode = 2
 text = "📜 History"
 
 [node name="ChronicleText" type="RichTextLabel" parent="HUD/ChroniclePanel/Margin/VBox"]
+custom_minimum_size = Vector2(200, 200)
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+scroll_following = true
+
+[node name="DiplomacyPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 50.0
+offset_bottom = -60.0
+grow_vertical = 2
+script = ExtResource("10_diplomacy")
+
+[node name="Margin" type="MarginContainer" parent="HUD/DiplomacyPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="HUD/DiplomacyPanel/Margin"]
+layout_mode = 2
+
+[node name="DiplomacyTitle" type="Label" parent="HUD/DiplomacyPanel/Margin/VBox"]
+layout_mode = 2
+text = "🤝 Diplomacy"
+
+[node name="DiplomacyText" type="RichTextLabel" parent="HUD/DiplomacyPanel/Margin/VBox"]
 custom_minimum_size = Vector2(200, 200)
 layout_mode = 2
 size_flags_vertical = 3

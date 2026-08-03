@@ -112,7 +112,13 @@ func _sim_tick(dt: float) -> void:
 	if village_ai_interval > 0 and _village_ai_accum >= village_ai_interval:
 		_village_ai_accum = 0
 		_village_ai_tick()
+	var civ := _civ()
+	if civ and village_manager:
+		civ.tick(village_manager, sim_tick_count)
 	EventBus.sim_tick.emit(sim_tick_count)
+
+func _civ() -> Node:
+	return get_node_or_null("/root/CivilizationManager")
 
 func _ai_tick(dt: float) -> void:
 	var ids: Array = entities.keys()
@@ -221,6 +227,7 @@ func _check_border_trespass() -> void:
 	if village_manager == null:
 		return
 	var social := _social()
+	var civ := _civ()
 	for id in entities:
 		var entity: SimEntity = entities[id]
 		if not entity.is_human() or not entity.alive or entity.village_id < 0:
@@ -230,6 +237,8 @@ func _check_border_trespass() -> void:
 				continue
 			var village: VillageManager.Village = village_manager.get_village(vid)
 			if village and village.contains_point(entity.position):
+				if civ and civ.ignores_trespass(village):
+					break
 				if social:
 					social.on_border_trespass(entity.village_id, vid, sim_tick_count)
 				break
@@ -238,9 +247,12 @@ func _village_ai_tick() -> void:
 	if village_manager == null:
 		return
 	var social := _social()
+	var civ := _civ()
 	for vid in village_manager.villages:
 		var village: VillageManager.Village = village_manager.get_village(vid)
 		if village == null:
+			continue
+		if civ and not civ.can_launch_raid(village):
 			continue
 		if sim_tick_count < village.raid_cooldown_until_tick:
 			continue
@@ -458,8 +470,13 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 			var last_tick: int = farm_cooldowns.get(building.id, -cooldown_ticks)
 			if sim_tick_count - last_tick >= cooldown_ticks:
 				if village_manager and building.village_id >= 0:
+					var village: VillageManager.Village = village_manager.get_village(building.village_id)
+					var yield_amt: int = GameConfig.FARM_STOCKPILE_YIELD
+					var civ := _civ()
+					if civ and village:
+						yield_amt = civ.get_farm_deposit_amount(village)
 					var added: int = village_manager.deposit(
-						building.village_id, "food", GameConfig.FARM_STOCKPILE_YIELD
+						building.village_id, "food", yield_amt
 					)
 					if added > 0:
 						farm_cooldowns[building.id] = sim_tick_count

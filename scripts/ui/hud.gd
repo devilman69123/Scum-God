@@ -11,6 +11,7 @@ const MAIN_ACTIONS := [
 	{"id": "save", "icon": "save"},
 	{"id": "load", "icon": "load"},
 	{"id": "chronicle", "icon": "chronicle"},
+	{"id": "diplomacy", "icon": "diplomacy"},
 ]
 
 const SPEED_LABELS := ["⏸", "1×", "3×", "10×"]
@@ -32,6 +33,7 @@ const SPEED_LABELS := ["⏸", "1×", "3×", "10×"]
 @onready var brush_radius_slider: HSlider = $BrushPanel/Margin/VBox/BrushRadius
 @onready var brush_strength_slider: HSlider = $BrushPanel/Margin/VBox/BrushStrength
 @onready var chronicle_panel: PanelContainer = $ChroniclePanel
+@onready var diplomacy_panel: PanelContainer = $DiplomacyPanel
 @onready var chronicle_text: RichTextLabel = $ChroniclePanel/Margin/VBox/ChronicleText
 @onready var inspect_panel: PanelContainer = $InspectPanel
 @onready var radial_menu: Control = $RadialMenu
@@ -40,6 +42,7 @@ const SPEED_LABELS := ["⏸", "1×", "3×", "10×"]
 var god_tool_manager: Node2D
 var spawn_manager: Node2D
 var world_manager: Node2D
+var village_manager: Node
 var game_camera: Camera2D
 var current_speed_index: int = 1
 var _layout_mode: ScreenLayout.LayoutMode = ScreenLayout.LayoutMode.PHONE_PORTRAIT
@@ -75,12 +78,17 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	call_deferred("apply_responsive_layout")
 
-func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null) -> void:
+func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null, vm: Node = null) -> void:
 	god_tool_manager = gtm
 	spawn_manager = sm
 	world_manager = wm
 	game_camera = camera
-	inspect_panel.setup(wm, sm, sm.village_manager if sm else null)
+	village_manager = vm
+	if village_manager == null and sm:
+		village_manager = sm.village_manager
+	inspect_panel.setup(wm, sm, village_manager)
+	if diplomacy_panel and diplomacy_panel.has_method("setup"):
+		diplomacy_panel.setup(village_manager)
 	_selected_tool_index = gtm.current_tool_index
 	_sync_category_for_tool(_selected_tool_index)
 	_rebuild_power_grid()
@@ -137,6 +145,10 @@ func apply_responsive_layout() -> void:
 	chronicle_panel.offset_left = -chronicle_w - float(insets["right"])
 	chronicle_panel.offset_top = ScreenLayout.get_top_info_height() + float(insets["top"]) + 8.0
 	chronicle_panel.offset_bottom = -(ScreenLayout.get_time_dock_height() + float(insets["bottom"]) + 8.0)
+	if diplomacy_panel:
+		diplomacy_panel.offset_left = -chronicle_w - float(insets["right"])
+		diplomacy_panel.offset_top = ScreenLayout.get_top_info_height() + float(insets["top"]) + 8.0
+		diplomacy_panel.offset_bottom = -(ScreenLayout.get_time_dock_height() + float(insets["bottom"]) + 8.0)
 
 	var inspect_w: float = minf(240.0, vp_size.x * 0.55)
 	inspect_panel.position = Vector2(float(insets["left"]) + 4.0, top_info.position.y + top_info.size.y + 6.0)
@@ -282,7 +294,13 @@ func _on_main_action_pressed(action_id: String) -> void:
 	match action_id:
 		"save": SaveManager.save_game()
 		"load": SaveManager.load_game()
-		"chronicle": _toggle_chronicle()
+		"chronicle":
+			_toggle_chronicle()
+			if diplomacy_panel:
+				diplomacy_panel.visible = false
+		"diplomacy":
+			_toggle_diplomacy()
+			chronicle_panel.visible = false
 
 func _on_viewport_size_changed() -> void:
 	apply_responsive_layout()
@@ -401,6 +419,10 @@ func _toggle_chronicle() -> void:
 	chronicle_panel.visible = not chronicle_panel.visible
 	if chronicle_panel.visible:
 		_refresh_chronicle()
+
+func _toggle_diplomacy() -> void:
+	if diplomacy_panel and diplomacy_panel.has_method("toggle"):
+		diplomacy_panel.toggle()
 
 func _on_chronicle_entry(_year: int, _text: String) -> void:
 	if chronicle_panel.visible:

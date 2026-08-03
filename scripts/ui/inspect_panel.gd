@@ -46,9 +46,33 @@ func _on_inspect_entity(entity_id: int) -> void:
 	var entity: SimEntity = entities[entity_id]
 	var text: String = entity.summarize(village_manager)
 	if entity.is_human() and entity.village_id >= 0:
+		text += _format_village_civ(entity.village_id)
 		text += _format_village_relations(entity.village_id)
 	inspect_label.text = text
 	visible = true
+
+func _format_village_civ(village_id: int) -> String:
+	if village_manager == null:
+		return ""
+	var village = village_manager.get_village(village_id)
+	if village == null:
+		return ""
+	var civ := get_node_or_null("/root/CivilizationManager")
+	if civ == null:
+		return ""
+	var lines: Array = []
+	lines.append("\nFaith: %s (%.0f%%)" % [civ.get_religion_name(village.religion_id), village.faith * 100.0])
+	if village.laws.size() > 0:
+		var law_names: Array = []
+		for law_id in village.laws:
+			law_names.append(civ.get_law_name(law_id))
+		lines.append("Laws: %s" % ", ".join(law_names))
+	if village.tech_unlocked.size() > 0:
+		var tech_names: Array = []
+		for tech_id in village.tech_unlocked:
+			tech_names.append(civ.get_tech_name(tech_id))
+		lines.append("Tech: %s" % ", ".join(tech_names))
+	return "\n".join(lines)
 
 func _format_village_relations(village_id: int) -> String:
 	if village_manager == null:
@@ -56,6 +80,7 @@ func _format_village_relations(village_id: int) -> String:
 	var social := get_node_or_null("/root/SocialManager")
 	if social == null:
 		return ""
+	var civ := get_node_or_null("/root/CivilizationManager")
 	var lines: Array = []
 	for other_id in village_manager.villages:
 		if other_id == village_id:
@@ -64,7 +89,10 @@ func _format_village_relations(village_id: int) -> String:
 		if other == null:
 			continue
 		var relation: float = social.get_relation(village_id, other_id)
-		lines.append("  vs %s: %.2f" % [other.name, relation])
+		var stance: String = "neutral"
+		if civ:
+			stance = civ.get_diplomacy_stance(relation)
+		lines.append("  vs %s: %.2f (%s)" % [other.name, relation, stance])
 	if lines.is_empty():
 		return ""
 	return "\nRelations:\n" + "\n".join(lines)

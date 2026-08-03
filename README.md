@@ -42,16 +42,15 @@ Scum-God/
     └── ui/         # HUD, inspect panel, radial menu
 ```
 
-## Current Status — Phase 3
+## Current Status — Phase 4
 
-Phase 1 (terrain, biomes, basic AI, god tools) and Phase 2 (villages, buildings, save/load) are complete. Phase 3 adds tribes and conflict:
+Phase 3 (tribes, borders, raiding) is complete. Phase 4 adds civilization systems:
 
-- **Leaders** — villages elect a leader (healthiest member); re-elected on death
-- **Territory** — village borders drawn on map; trespass builds grudges
-- **Relations** — pairwise trust/grudge graph between villages (`data/social.json`)
-- **Raiding** — hungry villages with bad relations send raiders to steal food
-- **Emergent founding** — unaffiliated human clusters form new villages
-- **Inspect** — entity panel shows village name, leader, and relations
+- **Trade** — villages with Trade Routes tech exchange food and wood when relations are good
+- **Religion** — each village follows a faith; shared religion improves relations
+- **Laws** — communal stores, open borders, war ban, tithe (data-driven in `data/civilization.json`)
+- **Tech tree** — villages earn research points and unlock irrigation, masonry, trade, envoys
+- **Diplomacy UI** — Main tab handshake button opens the diplomacy panel with tribes, laws, tech, and relation stances
 
 See `AGENT_CONTEXT.md` for full vision, architecture, and development roadmap.
 

@@ -1,0 +1,32 @@
+{
+  "trade_min_relation": 0.25,
+  "trade_interval_ticks": 60,
+  "trade_food_amount": 3,
+  "trade_wood_amount": 2,
+  "trade_relation_bonus": 0.05,
+  "tech_tick_interval": 100,
+  "tech_points_per_member": 1,
+  "tech_points_per_surplus_food": 1,
+  "faith_growth_per_tick": 0.002,
+  "tithe_faith_multiplier": 2.0,
+  "same_religion_relation_bonus": 0.08,
+  "religions": [
+    {"id": "sun_cult", "name": "Sun Cult"},
+    {"id": "river_spirits", "name": "River Spirits"},
+    {"id": "stone_ancestors", "name": "Stone Ancestors"},
+    {"id": "wind_singers", "name": "Wind Singers"}
+  ],
+  "default_laws": ["communal_stores"],
+  "laws": [
+    {"id": "communal_stores", "name": "Communal Stores", "description": "Farmers deposit extra food to the stockpile."},
+    {"id": "open_borders", "name": "Open Borders", "description": "Foreigners may cross territory without grudges."},
+    {"id": "war_ban", "name": "War Ban", "description": "This village will not launch raids."},
+    {"id": "tithe", "name": "Tithe", "description": "Faith grows faster as the village prospers."}
+  ],
+  "techs": [
+    {"id": "agriculture_1", "name": "Irrigation", "cost": 5, "effects": {"farm_yield_bonus": 1}},
+    {"id": "storage_1", "name": "Masonry", "cost": 8, "effects": {"food_storage_bonus": 5}},
+    {"id": "trade_1", "name": "Trade Routes", "cost": 10, "effects": {"enables_trade": true}},
+    {"id": "diplomacy_1", "name": "Envoys", "cost": 12, "effects": {"relation_bonus": 0.1}}
+  ]
+}

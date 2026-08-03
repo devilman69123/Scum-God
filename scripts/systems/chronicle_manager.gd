@@ -37,6 +37,12 @@ func log_relation_shift(village_a: int, village_b: int, delta: float, reason: St
 	var tone := "grew tense" if delta < 0 else "improved"
 	_add("Year %d: Relations between villages %d and %d %s (%s)." % [get_year(), village_a, village_b, tone, reason])
 
+func log_trade(village_a: String, village_b: String) -> void:
+	_add("Year %d: %s traded goods with %s." % [get_year(), village_a, village_b])
+
+func log_tech_unlocked(village_name: String, tech_name: String) -> void:
+	_add("Year %d: %s discovered %s." % [get_year(), village_name, tech_name])
+
 func _add(text: String) -> void:
 	entries.append(text)
 	if entries.size() > MAX_ENTRIES:

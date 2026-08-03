@@ -31,6 +31,8 @@ signal raid_started(attacker_village_id: int, defender_village_id: int)
 signal raid_resolved(attacker_village_id: int, defender_village_id: int, food_stolen: int)
 signal relation_changed(village_a: int, village_b: int, value: float)
 signal village_leader_changed(village_id: int, leader_id: int)
+signal trade_completed(village_a: int, village_b: int)
+signal tech_unlocked(village_id: int, tech_id: String)
 
 # Save events
 signal game_saved(slot: String)

@@ -72,8 +72,12 @@ Main
 - [x] Emergent village founding from unaffiliated clusters
 - [x] Social state in save/load + inspect panel relations
 
-### Phase 4 — Civilizations
-Trade, religion, laws, tech tree, diplomacy UI.
+### Phase 4 — DONE
+- [x] Trade between villages (requires Trade Routes tech)
+- [x] Religion per village + faith growth
+- [x] Village laws (communal stores, open borders, war ban, tithe)
+- [x] Tech tree with auto-research (agriculture, storage, trade, diplomacy)
+- [x] Diplomacy UI panel (Main tab → handshake button)
 
 ### Phase 5 — Stories worth telling
 Chronicle polish, dynasties, disasters, globe curvature shader, sound.

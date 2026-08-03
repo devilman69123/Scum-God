@@ -21,6 +21,7 @@ static func apply_to_hud(hud: CanvasLayer) -> void:
 	_style_wood_panel(hud.get_node("TimeDock"))
 	_style_wood_panel(hud.get_node("BrushPanel"))
 	_style_wood_panel(hud.get_node("ChroniclePanel"))
+	_style_wood_panel(hud.get_node("DiplomacyPanel"))
 	_style_wood_panel(hud.get_node("InspectPanel"))
 
 	for path in ["TopInfo/Margin/HBox/PopLabel", "TopInfo/Margin/HBox/TimeLabel", "TopInfo/Margin/HBox/ToolLabel"]:
@@ -35,6 +36,12 @@ static func apply_to_hud(hud: CanvasLayer) -> void:
 	if hud.has_node("ChroniclePanel/Margin/VBox/ChronicleText"):
 		var chronicle_text: RichTextLabel = hud.get_node("ChroniclePanel/Margin/VBox/ChronicleText")
 		chronicle_text.add_theme_color_override("default_color", TEXT_CREAM)
+	if hud.has_node("DiplomacyPanel/Margin/VBox/DiplomacyTitle"):
+		var diplomacy_title: Label = hud.get_node("DiplomacyPanel/Margin/VBox/DiplomacyTitle")
+		diplomacy_title.add_theme_color_override("font_color", TEXT_GOLD)
+	if hud.has_node("DiplomacyPanel/Margin/VBox/DiplomacyText"):
+		var diplomacy_text: RichTextLabel = hud.get_node("DiplomacyPanel/Margin/VBox/DiplomacyText")
+		diplomacy_text.add_theme_color_override("default_color", TEXT_CREAM)
 
 	if hud.has_node("InspectPanel/MarginContainer/VBox/InspectTitle"):
 		var inspect_title: Label = hud.get_node("InspectPanel/MarginContainer/VBox/InspectTitle")

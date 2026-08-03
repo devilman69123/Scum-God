@@ -1,0 +1,75 @@
+extends PanelContainer
+
+var diplomacy_text: RichTextLabel
+var village_manager: Node
+
+func _ready() -> void:
+	visible = false
+	diplomacy_text = $Margin/VBox/DiplomacyText
+	var bus := get_node_or_null("/root/EventBus")
+	if bus:
+		bus.relation_changed.connect(_on_world_changed)
+		bus.trade_completed.connect(func(_a, _b): _refresh_if_visible())
+		bus.tech_unlocked.connect(func(_v, _t): _refresh_if_visible())
+
+func setup(vm: Node) -> void:
+	village_manager = vm
+
+func toggle() -> void:
+	visible = not visible
+	if visible:
+		refresh()
+
+func refresh() -> void:
+	if village_manager == null:
+		diplomacy_text.text = "No villages yet."
+		return
+	var civ := get_node_or_null("/root/CivilizationManager")
+	var social := get_node_or_null("/root/SocialManager")
+	if civ == null or social == null:
+		diplomacy_text.text = "Diplomacy systems unavailable."
+		return
+	var lines: Array = []
+	for vid in village_manager.villages:
+		var village: VillageManager.Village = village_manager.get_village(vid)
+		if village == null:
+			continue
+		var leader: String = village_manager.get_leader_name(vid)
+		var religion: String = civ.get_religion_name(village.religion_id)
+		lines.append("[b]%s[/b]" % village.name)
+		lines.append("  Leader: %s" % (leader if leader != "" else "—"))
+		lines.append("  Faith: %s (%.0f%%)" % [religion, village.faith * 100.0])
+		lines.append("  Tech: %d pts, %d unlocked" % [village.tech_points, village.tech_unlocked.size()])
+		if village.tech_unlocked.size() > 0:
+			var tech_names: Array = []
+			for tech_id in village.tech_unlocked:
+				tech_names.append(civ.get_tech_name(tech_id))
+			lines.append("    %s" % ", ".join(tech_names))
+		if village.laws.size() > 0:
+			var law_names: Array = []
+			for law_id in village.laws:
+				law_names.append(civ.get_law_name(law_id))
+			lines.append("  Laws: %s" % ", ".join(law_names))
+		lines.append("")
+	if village_manager.villages.size() > 1:
+		lines.append("[b]Relations[/b]")
+		var ids: Array = village_manager.villages.keys()
+		for i in ids.size():
+			for j in range(i + 1, ids.size()):
+				var a_id: int = ids[i]
+				var b_id: int = ids[j]
+				var a: VillageManager.Village = village_manager.get_village(a_id)
+				var b: VillageManager.Village = village_manager.get_village(b_id)
+				if a == null or b == null:
+					continue
+				var relation: float = social.get_relation(a_id, b_id)
+				var stance: String = civ.get_diplomacy_stance(relation)
+				lines.append("  %s ↔ %s: %.2f (%s)" % [a.name, b.name, relation, stance])
+	diplomacy_text.text = "\n".join(lines)
+
+func _on_world_changed(_a: int, _b: int, _value: float) -> void:
+	_refresh_if_visible()
+
+func _refresh_if_visible() -> void:
+	if visible:
+		refresh()

@@ -4,7 +4,7 @@ func _initialize() -> void:
 	var errors: Array = []
 	var warnings: Array = []
 
-	for path in ["res://data/biomes.json", "res://data/spawn_tables.json", "res://data/buildings.json", "res://data/names.json", "res://data/social.json"]:
+	for path in ["res://data/biomes.json", "res://data/spawn_tables.json", "res://data/buildings.json", "res://data/names.json", "res://data/social.json", "res://data/civilization.json"]:
 		var file := FileAccess.open(path, FileAccess.READ)
 		if file == null:
 			errors.append("Missing data file: " + path)
@@ -13,7 +13,7 @@ func _initialize() -> void:
 		if json.parse(file.get_as_text()) != OK:
 			errors.append("Invalid JSON: " + path)
 
-	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager"]:
+	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager", "CivilizationManager"]:
 		if root.get_node_or_null(autoload_name) == null:
 			errors.append("Autoload missing before scene load: " + autoload_name)
 
@@ -34,7 +34,7 @@ func _initialize() -> void:
 	for i in 4:
 		await process_frame
 
-	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager"]:
+	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager", "CivilizationManager"]:
 		if root.get_node_or_null(autoload_name) == null:
 			errors.append("Autoload missing after scene load: " + autoload_name)
 
@@ -47,6 +47,7 @@ func _initialize() -> void:
 		"HUD/TimeDock/Margin/HBox/PauseBtn",
 		"HUD/BrushPanel/Margin/VBox/BrushRadius",
 		"HUD/InspectPanel/MarginContainer/VBox/InspectText",
+		"HUD/DiplomacyPanel/Margin/VBox/DiplomacyText",
 		"HUD/RadialMenu", "HUD/ChroniclePanel", "HUD/VoidBackground",
 	]
 	for p in node_paths:
@@ -90,6 +91,16 @@ func _initialize() -> void:
 		errors.append("SocialManager autoload missing")
 	elif social_mgr.config.is_empty():
 		errors.append("SocialManager config not loaded")
+
+	var civ_mgr = root.get_node_or_null("CivilizationManager")
+	if civ_mgr == null:
+		errors.append("CivilizationManager autoload missing")
+	elif civ_mgr.config.get("religions", []).is_empty():
+		errors.append("CivilizationManager config not loaded")
+
+	var starter_village = vm.get_village(vm.villages.keys()[0])
+	if starter_village and starter_village.religion_id == "":
+		warnings.append("Starter village has no religion assigned")
 
 	var gtm = main.get_node("GodToolManager")
 	if gtm.tools.is_empty():
