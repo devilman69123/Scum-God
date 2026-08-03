@@ -15,7 +15,7 @@ func _ready() -> void:
 	EventBus.world_generated.connect(_on_world_generated)
 	spawn_manager.setup(world_manager, village_manager)
 	god_tool_manager.setup(world_manager, spawn_manager, village_manager, game_camera)
-	hud.setup(god_tool_manager, spawn_manager, world_manager)
+	hud.setup(god_tool_manager, spawn_manager, world_manager, game_camera)
 	SaveManager.set_main(self)
 	world_manager.generate_world(randi())
 	# Avoid pausing on spurious focus-out during window init (desktop/editor)

@@ -1,18 +1,23 @@
 extends CanvasLayer
 
-@onready var tool_label: Label = $TopBar/HBox/ToolLabel
-@onready var pop_label: Label = $TopBar/HBox/PopLabel
-@onready var time_label: Label = $TopBar/HBox/TimeLabel
-@onready var brush_radius_slider: HSlider = $BottomBar/HBox/BrushRadius
-@onready var brush_strength_slider: HSlider = $BottomBar/HBox/BrushStrength
-@onready var pause_btn: Button = $BottomBar/HBox/PauseBtn
-@onready var speed_btns: HBoxContainer = $BottomBar/HBox/SpeedBtns
-@onready var tool_btns: HBoxContainer = $BottomBar/HBox/ToolBtns
-@onready var save_btn: Button = $BottomBar/HBox/SaveBtn
-@onready var load_btn: Button = $BottomBar/HBox/LoadBtn
+@onready var top_bar: PanelContainer = $TopBar
+@onready var top_safe_margin: MarginContainer = $TopBar/TopSafeMargin
+@onready var tool_label: Label = $TopBar/TopSafeMargin/HBox/ToolLabel
+@onready var pop_label: Label = $TopBar/TopSafeMargin/HBox/PopLabel
+@onready var time_label: Label = $TopBar/TopSafeMargin/HBox/TimeLabel
+@onready var bottom_bar: PanelContainer = $BottomBar
+@onready var bottom_safe_margin: MarginContainer = $BottomBar/BottomSafeMargin
+@onready var tool_scroll: ScrollContainer = $BottomBar/BottomSafeMargin/VBox/ToolScroll
+@onready var brush_radius_slider: HSlider = $BottomBar/BottomSafeMargin/VBox/SliderRow/BrushRadius
+@onready var brush_strength_slider: HSlider = $BottomBar/BottomSafeMargin/VBox/SliderRow/BrushStrength
+@onready var pause_btn: Button = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/PauseBtn
+@onready var speed_btns: HBoxContainer = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/SpeedBtns
+@onready var tool_btns: HBoxContainer = $BottomBar/BottomSafeMargin/VBox/ToolScroll/ToolBtns
+@onready var save_btn: Button = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/SaveBtn
+@onready var load_btn: Button = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/LoadBtn
 @onready var chronicle_panel: PanelContainer = $ChroniclePanel
 @onready var chronicle_text: RichTextLabel = $ChroniclePanel/Margin/VBox/ChronicleText
-@onready var chronicle_toggle: Button = $BottomBar/HBox/ChronicleBtn
+@onready var chronicle_toggle: Button = $BottomBar/BottomSafeMargin/VBox/PrimaryRow/ChronicleBtn
 @onready var inspect_panel: PanelContainer = $InspectPanel
 @onready var radial_menu: Control = $RadialMenu
 @onready var day_night_overlay: ColorRect = $DayNightOverlay
@@ -20,8 +25,10 @@ extends CanvasLayer
 var god_tool_manager: Node2D
 var spawn_manager: Node2D
 var world_manager: Node2D
+var game_camera: Camera2D
 var current_speed_index: int = 1
 var _speed_button_refs: Array = []
+var _layout_mode: ScreenLayout.LayoutMode = ScreenLayout.LayoutMode.PHONE_PORTRAIT
 
 var _touch_index: int = -1
 var _touch_start_pos: Vector2 = Vector2.ZERO
@@ -44,12 +51,15 @@ func _ready() -> void:
 	EventBus.sim_speed_changed.connect(_on_speed_changed)
 	EventBus.sim_paused.connect(_on_sim_paused)
 
+	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	_setup_speed_buttons()
+	call_deferred("apply_responsive_layout")
 
-func setup(gtm: Node2D, sm: Node2D, wm: Node2D) -> void:
+func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null) -> void:
 	god_tool_manager = gtm
 	spawn_manager = sm
 	world_manager = wm
+	game_camera = camera
 	inspect_panel.setup(wm, sm)
 	_setup_tool_buttons()
 
@@ -58,13 +68,65 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D) -> void:
 		tool_names.append(tool.name)
 	radial_menu.setup(gtm, tool_names)
 	radial_menu.tool_selected.connect(_on_radial_tool_selected)
+	apply_responsive_layout()
+
+func apply_responsive_layout() -> void:
+	var vp_size := get_viewport().get_visible_rect().size
+	if vp_size.x <= 0 or vp_size.y <= 0:
+		return
+
+	_layout_mode = ScreenLayout.get_mode(vp_size)
+	var insets: Dictionary = ScreenLayout.get_safe_margin_insets(get_viewport())
+	var font_size: int = ScreenLayout.get_font_size(_layout_mode)
+	var top_h: float = ScreenLayout.get_top_bar_height(_layout_mode)
+	var bottom_h: float = ScreenLayout.get_bottom_bar_height(_layout_mode)
+	var compact: bool = ScreenLayout.is_compact(_layout_mode)
+
+	_apply_margin_container(top_safe_margin, insets, true, false)
+	_apply_margin_container(bottom_safe_margin, insets, false, true)
+
+	top_bar.offset_bottom = top_h + float(insets["top"])
+	bottom_bar.offset_top = -bottom_h - float(insets["bottom"])
+
+	tool_scroll.visible = not compact
+	if compact:
+		tool_label.tooltip_text = "Long-press the map for god tools"
+
+	for label in [tool_label, pop_label, time_label]:
+		label.add_theme_font_size_override("font_size", font_size)
+
+	var chronicle_w: float = ScreenLayout.get_chronicle_width(vp_size)
+	chronicle_panel.offset_left = -chronicle_w - float(insets["right"])
+	chronicle_panel.offset_top = top_h + float(insets["top"]) + 4.0
+	chronicle_panel.offset_bottom = -(bottom_h + float(insets["bottom"]) + 4.0)
+
+	var inspect_w: float = minf(240.0, vp_size.x * 0.55)
+	inspect_panel.position = Vector2(
+		float(insets["left"]) + 4.0,
+		top_h + float(insets["top"]) + 4.0
+	)
+	inspect_panel.size = Vector2(inspect_w, minf(200.0, vp_size.y * 0.28))
+
+	if game_camera and game_camera.has_method("apply_viewport_fit"):
+		game_camera.apply_viewport_fit()
+
+func _apply_margin_container(mc: MarginContainer, insets: Dictionary, top: bool, bottom: bool) -> void:
+	mc.add_theme_constant_override("margin_left", insets["left"])
+	mc.add_theme_constant_override("margin_right", insets["right"])
+	if top:
+		mc.add_theme_constant_override("margin_top", insets["top"])
+	if bottom:
+		mc.add_theme_constant_override("margin_bottom", insets["bottom"])
+
+func _on_viewport_size_changed() -> void:
+	apply_responsive_layout()
 
 func _setup_speed_buttons() -> void:
 	var labels := ["⏸", "1×", "3×", "10×"]
 	for i in labels.size():
 		var btn := Button.new()
 		btn.text = labels[i]
-		btn.custom_minimum_size = Vector2(40, 30)
+		btn.custom_minimum_size = Vector2(36, 32)
 		btn.pressed.connect(_on_speed_button_pressed.bind(i))
 		WorldboxTheme.style_button(btn)
 		speed_btns.add_child(btn)
@@ -74,13 +136,15 @@ func _setup_speed_buttons() -> void:
 func _setup_tool_buttons() -> void:
 	if god_tool_manager == null:
 		return
-	var quick_tools := [0, 1, 4, 5, 9, 10, 11]  # raise, lower, human, animal, hut, farm, granary
+	for child in tool_btns.get_children():
+		child.queue_free()
+	var quick_tools := [0, 1, 4, 5, 9, 10, 11]
 	for idx in quick_tools:
 		if idx < god_tool_manager.tools.size():
 			var tool: GodTool = god_tool_manager.tools[idx]
 			var btn := Button.new()
 			btn.text = tool.name.substr(0, 4)
-			btn.custom_minimum_size = Vector2(50, 30)
+			btn.custom_minimum_size = Vector2(44, 30)
 			btn.pressed.connect(_on_quick_tool_pressed.bind(idx))
 			WorldboxTheme.style_button(btn)
 			tool_btns.add_child(btn)
@@ -89,7 +153,10 @@ func _process(_delta: float) -> void:
 	if spawn_manager:
 		pop_label.text = "👥 %d" % spawn_manager.get_human_count()
 	if TimeManager:
-		time_label.text = TimeManager.get_time_label()
+		var time_text: String = TimeManager.get_time_label()
+		if ScreenLayout.is_compact(_layout_mode) and time_text.length() > 22:
+			time_text = time_text.replace("Year ", "Y").replace(", Day ", " D")
+		time_label.text = time_text
 
 	if day_night_overlay and TimeManager:
 		var factor := 1.0 - TimeManager.get_day_night_factor()
@@ -199,3 +266,6 @@ func _on_chronicle_entry(_year: int, _text: String) -> void:
 func _refresh_chronicle() -> void:
 	var entries := ChronicleManager.get_recent(20)
 	chronicle_text.text = "\n".join(entries)
+
+func get_layout_mode() -> ScreenLayout.LayoutMode:
+	return _layout_mode

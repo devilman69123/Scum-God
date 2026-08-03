@@ -17,7 +17,11 @@ static func apply_to_hud(hud: CanvasLayer) -> void:
 	_style_panel(hud.get_node("ChroniclePanel"))
 	_style_panel(hud.get_node("InspectPanel"))
 
-	for path in ["TopBar/HBox/ToolLabel", "TopBar/HBox/PopLabel", "TopBar/HBox/TimeLabel"]:
+	for path in [
+		"TopBar/TopSafeMargin/HBox/ToolLabel",
+		"TopBar/TopSafeMargin/HBox/PopLabel",
+		"TopBar/TopSafeMargin/HBox/TimeLabel",
+	]:
 		var label: Label = hud.get_node(path)
 		label.add_theme_color_override("font_color", TEXT_CREAM)
 		label.add_theme_font_size_override("font_size", 14)
@@ -32,8 +36,9 @@ static func apply_to_hud(hud: CanvasLayer) -> void:
 	var inspect_text: RichTextLabel = hud.get_node("InspectPanel/MarginContainer/VBox/InspectText")
 	inspect_text.add_theme_color_override("default_color", TEXT_CREAM)
 
+	var primary_row := "BottomBar/BottomSafeMargin/VBox/PrimaryRow"
 	for btn_name in ["PauseBtn", "SaveBtn", "LoadBtn", "ChronicleBtn"]:
-		style_button(hud.get_node("BottomBar/HBox/" + btn_name))
+		style_button(hud.get_node(primary_row + "/" + btn_name))
 
 static func _style_panel(panel: PanelContainer) -> void:
 	var style := StyleBoxFlat.new()

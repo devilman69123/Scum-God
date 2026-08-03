@@ -13,8 +13,19 @@ func _ready() -> void:
 	var world_pixel_w := GameConfig.WORLD_WIDTH * GameConfig.TILE_SIZE
 	var world_pixel_h := GameConfig.WORLD_HEIGHT * GameConfig.TILE_SIZE
 	position = Vector2(world_pixel_w / 2.0, world_pixel_h / 2.0)
-	zoom = Vector2(2.0, 2.0)
 	make_current()
+	apply_viewport_fit()
+	get_viewport().size_changed.connect(_on_viewport_size_changed)
+
+func apply_viewport_fit() -> void:
+	var vp_size := get_viewport().get_visible_rect().size
+	if vp_size.x <= 0:
+		return
+	var z: float = ScreenLayout.get_default_camera_zoom(vp_size)
+	zoom = Vector2(z, z)
+
+func _on_viewport_size_changed() -> void:
+	apply_viewport_fit()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:

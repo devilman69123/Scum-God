@@ -36,7 +36,9 @@ func _initialize() -> void:
 	var node_paths := [
 		"WorldManager", "SpawnManager", "GodToolManager", "VillageManager",
 		"GameCamera", "HUD",
-		"HUD/TopBar/HBox/ToolLabel", "HUD/BottomBar/HBox/PauseBtn",
+		"HUD/TopBar/TopSafeMargin/HBox/ToolLabel",
+		"HUD/BottomBar/BottomSafeMargin/VBox/PrimaryRow/PauseBtn",
+		"HUD/BottomBar/BottomSafeMargin/VBox/ToolScroll/ToolBtns",
 		"HUD/InspectPanel/MarginContainer/VBox/InspectText",
 		"HUD/RadialMenu", "HUD/ChroniclePanel", "HUD/VoidBackground",
 	]
@@ -72,6 +74,17 @@ func _initialize() -> void:
 		errors.append("SaveManager autoload missing")
 	elif save_mgr.main_node == null:
 		errors.append("SaveManager.main_node not set")
+
+	var hud = main.get_node("HUD")
+	if not hud.has_method("apply_responsive_layout"):
+		errors.append("HUD missing apply_responsive_layout")
+	elif not hud.has_method("get_layout_mode"):
+		errors.append("HUD missing get_layout_mode")
+	else:
+		hud.apply_responsive_layout()
+		var mode_name: String = ScreenLayout.mode_name(hud.get_layout_mode())
+		if mode_name == "unknown":
+			warnings.append("HUD layout mode unresolved at default viewport size")
 
 	_print_and_quit(errors, warnings)
 
