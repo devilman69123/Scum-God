@@ -1,0 +1,154 @@
+class_name SimEntity
+extends RefCounted
+
+enum EntityType { HUMAN, ANIMAL, FOOD, TREE, ITEM, BUILDING }
+
+var id: int = -1
+var entity_type: EntityType = EntityType.HUMAN
+var display_name: String = ""
+var position: Vector2 = Vector2.ZERO
+var health: float = 100.0
+var max_health: float = 100.0
+var hunger: float = 0.0
+var thirst: float = 0.0
+var warmth: float = 1.0
+var alive: bool = true
+var color: Color = Color.WHITE
+var size: float = 6.0
+var speed: float = 40.0
+
+# AI state
+var target_position: Vector2 = Vector2.ZERO
+var has_target: bool = false
+var job: String = ""
+var village_id: int = -1
+var home_building_id: int = -1
+
+# Building-specific
+var building_type: String = ""
+var build_progress: float = 0.0
+var build_time: float = 0.0
+var completed: bool = false
+var warmth_bonus: float = 0.0
+var shelter_capacity: int = 0
+var food_output: float = 0.0
+var storage_capacity: int = 0
+var occupants: Array = []
+
+# Rates from spawn table
+var hunger_rate: float = 0.02
+var thirst_rate: float = 0.03
+var warmth_decay: float = 0.015
+var nutrition: float = 0.0
+var hydration: float = 0.0
+
+func _init(eid: int = -1) -> void:
+	id = eid
+
+func is_human() -> bool:
+	return entity_type == EntityType.HUMAN
+
+func is_building() -> bool:
+	return entity_type == EntityType.BUILDING
+
+func is_consumable() -> bool:
+	return entity_type == EntityType.FOOD
+
+func is_mobile() -> bool:
+	return entity_type in [EntityType.HUMAN, EntityType.ANIMAL]
+
+func get_world_pos() -> Vector2i:
+	return Vector2i(int(position.x), int(position.y))
+
+func summarize() -> String:
+	var lines: Array = []
+	if display_name != "":
+		lines.append(display_name)
+	else:
+		lines.append(EntityType.keys()[entity_type])
+	lines.append("Pos: (%d, %d)" % [int(position.x), int(position.y)])
+	if is_mobile():
+		lines.append("Health: %.0f/%.0f" % [health, max_health])
+		lines.append("Hunger: %.0f%%" % (hunger * 100))
+		lines.append("Thirst: %.0f%%" % (thirst * 100))
+		lines.append("Warmth: %.0f%%" % (warmth * 100))
+		if job != "":
+			lines.append("Job: %s" % job)
+		if village_id >= 0:
+			lines.append("Village: %d" % village_id)
+	if is_building():
+		lines.append("Building: %s" % building_type)
+		if not completed:
+			lines.append("Progress: %.0f%%" % (build_progress / build_time * 100))
+		else:
+			lines.append("Status: Complete")
+	return "\n".join(lines)
+
+func to_dict() -> Dictionary:
+	return {
+		"id": id,
+		"entity_type": entity_type,
+		"display_name": display_name,
+		"position": {"x": position.x, "y": position.y},
+		"health": health,
+		"max_health": max_health,
+		"hunger": hunger,
+		"thirst": thirst,
+		"warmth": warmth,
+		"alive": alive,
+		"color": [color.r, color.g, color.b],
+		"size": size,
+		"speed": speed,
+		"has_target": has_target,
+		"target_position": {"x": target_position.x, "y": target_position.y},
+		"job": job,
+		"village_id": village_id,
+		"home_building_id": home_building_id,
+		"building_type": building_type,
+		"build_progress": build_progress,
+		"build_time": build_time,
+		"completed": completed,
+		"warmth_bonus": warmth_bonus,
+		"shelter_capacity": shelter_capacity,
+		"food_output": food_output,
+		"storage_capacity": storage_capacity,
+		"occupants": occupants,
+		"hunger_rate": hunger_rate,
+		"thirst_rate": thirst_rate,
+		"warmth_decay": warmth_decay,
+	}
+
+func from_dict(data: Dictionary) -> void:
+	id = data.get("id", -1)
+	entity_type = data.get("entity_type", EntityType.HUMAN)
+	display_name = data.get("display_name", "")
+	var pos: Dictionary = data.get("position", {})
+	position = Vector2(pos.get("x", 0), pos.get("y", 0))
+	health = data.get("health", 100.0)
+	max_health = data.get("max_health", 100.0)
+	hunger = data.get("hunger", 0.0)
+	thirst = data.get("thirst", 0.0)
+	warmth = data.get("warmth", 1.0)
+	alive = data.get("alive", true)
+	var c: Array = data.get("color", [1, 1, 1])
+	color = Color(c[0], c[1], c[2])
+	size = data.get("size", 6.0)
+	speed = data.get("speed", 40.0)
+	has_target = data.get("has_target", false)
+	var tp: Dictionary = data.get("target_position", {})
+	target_position = Vector2(tp.get("x", 0), tp.get("y", 0))
+	job = data.get("job", "")
+	village_id = data.get("village_id", -1)
+	home_building_id = data.get("home_building_id", -1)
+	building_type = data.get("building_type", "")
+	build_progress = data.get("build_progress", 0.0)
+	build_time = data.get("build_time", 0.0)
+	completed = data.get("completed", false)
+	warmth_bonus = data.get("warmth_bonus", 0.0)
+	shelter_capacity = data.get("shelter_capacity", 0)
+	food_output = data.get("food_output", 0.0)
+	storage_capacity = data.get("storage_capacity", 0)
+	occupants = data.get("occupants", [])
+	hunger_rate = data.get("hunger_rate", 0.02)
+	thirst_rate = data.get("thirst_rate", 0.03)
+	warmth_decay = data.get("warmth_decay", 0.015)

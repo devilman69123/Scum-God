@@ -1,0 +1,121 @@
+{
+  "biomes": [
+    {
+      "id": "deep_ocean",
+      "name": "Deep Ocean",
+      "color": [0.05, 0.15, 0.45],
+      "walkable": false,
+      "spawn_weight": 0.0,
+      "elevation_min": 0.0,
+      "elevation_max": 0.25,
+      "moisture_min": 0.0,
+      "moisture_max": 1.0,
+      "temperature_min": 0.0,
+      "temperature_max": 1.0
+    },
+    {
+      "id": "shallow_water",
+      "name": "Shallow Water",
+      "color": [0.15, 0.35, 0.65],
+      "walkable": false,
+      "spawn_weight": 0.0,
+      "elevation_min": 0.25,
+      "elevation_max": 0.42,
+      "moisture_min": 0.0,
+      "moisture_max": 1.0,
+      "temperature_min": 0.0,
+      "temperature_max": 1.0
+    },
+    {
+      "id": "beach",
+      "name": "Beach",
+      "color": [0.85, 0.78, 0.55],
+      "walkable": true,
+      "spawn_weight": 0.3,
+      "elevation_min": 0.42,
+      "elevation_max": 0.48,
+      "moisture_min": 0.0,
+      "moisture_max": 0.5,
+      "temperature_min": 0.3,
+      "temperature_max": 1.0
+    },
+    {
+      "id": "grassland",
+      "name": "Grassland",
+      "color": [0.35, 0.62, 0.28],
+      "walkable": true,
+      "spawn_weight": 1.0,
+      "elevation_min": 0.42,
+      "elevation_max": 0.65,
+      "moisture_min": 0.3,
+      "moisture_max": 0.6,
+      "temperature_min": 0.35,
+      "temperature_max": 0.75
+    },
+    {
+      "id": "forest",
+      "name": "Forest",
+      "color": [0.18, 0.45, 0.15],
+      "walkable": true,
+      "spawn_weight": 0.8,
+      "elevation_min": 0.42,
+      "elevation_max": 0.7,
+      "moisture_min": 0.5,
+      "moisture_max": 1.0,
+      "temperature_min": 0.3,
+      "temperature_max": 0.7
+    },
+    {
+      "id": "desert",
+      "name": "Desert",
+      "color": [0.82, 0.72, 0.45],
+      "walkable": true,
+      "spawn_weight": 0.4,
+      "elevation_min": 0.42,
+      "elevation_max": 0.7,
+      "moisture_min": 0.0,
+      "moisture_max": 0.25,
+      "temperature_min": 0.55,
+      "temperature_max": 1.0
+    },
+    {
+      "id": "tundra",
+      "name": "Tundra",
+      "color": [0.55, 0.62, 0.58],
+      "walkable": true,
+      "spawn_weight": 0.3,
+      "elevation_min": 0.42,
+      "elevation_max": 0.65,
+      "moisture_min": 0.2,
+      "moisture_max": 0.6,
+      "temperature_min": 0.0,
+      "temperature_max": 0.35
+    },
+    {
+      "id": "snow",
+      "name": "Snow",
+      "color": [0.92, 0.94, 0.98],
+      "walkable": true,
+      "spawn_weight": 0.1,
+      "elevation_min": 0.42,
+      "elevation_max": 0.75,
+      "moisture_min": 0.0,
+      "moisture_max": 1.0,
+      "temperature_min": 0.0,
+      "temperature_max": 0.2
+    },
+    {
+      "id": "mountain",
+      "name": "Mountain",
+      "color": [0.45, 0.42, 0.38],
+      "walkable": true,
+      "spawn_weight": 0.05,
+      "elevation_min": 0.7,
+      "elevation_max": 1.0,
+      "moisture_min": 0.0,
+      "moisture_max": 1.0,
+      "temperature_min": 0.0,
+      "temperature_max": 1.0
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+[gd_scene load_steps=8 format=3 uid="uid://scumgod_main"]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/world/world_manager.gd" id="2_world"]
+[ext_resource type="Script" path="res://scripts/entities/spawn_manager.gd" id="3_spawn"]
+[ext_resource type="Script" path="res://scripts/god_powers/god_tool_manager.gd" id="4_god"]
+[ext_resource type="Script" path="res://scripts/camera/game_camera.gd" id="5_camera"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/ui/inspect_panel.gd" id="7_inspect"]
+[ext_resource type="Script" path="res://scripts/ui/radial_menu.gd" id="8_radial"]
+[ext_resource type="Script" path="res://scripts/entities/village_manager.gd" id="9_village"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="WorldManager" type="Node2D" parent="."]
+script = ExtResource("2_world")
+
+[node name="SpawnManager" type="Node2D" parent="."]
+script = ExtResource("3_spawn")
+
+[node name="GodToolManager" type="Node2D" parent="."]
+script = ExtResource("4_god")
+
+[node name="VillageManager" type="Node" parent="."]
+script = ExtResource("9_village")
+
+[node name="GameCamera" type="Camera2D" parent="."]
+script = ExtResource("5_camera")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("6_hud")
+
+[node name="DayNightOverlay" type="ColorRect" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.05, 0.05, 0.2, 0)
+
+[node name="TopBar" type="HBoxContainer" parent="HUD"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 40.0
+grow_horizontal = 2
+
+[node name="ToolLabel" type="Label" parent="HUD/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Tool: Raise Land"
+
+[node name="PopLabel" type="Label" parent="HUD/TopBar"]
+layout_mode = 2
+text = "Pop: 0"
+
+[node name="TimeLabel" type="Label" parent="HUD/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_alignment = 2
+text = "Year 1, Spring, Day 1"
+
+[node name="BottomBar" type="HBoxContainer" parent="HUD"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -50.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="PauseBtn" type="Button" parent="HUD/BottomBar"]
+custom_minimum_size = Vector2(40, 30)
+layout_mode = 2
+text = "⏸"
+
+[node name="SpeedBtns" type="HBoxContainer" parent="HUD/BottomBar"]
+layout_mode = 2
+
+[node name="ToolBtns" type="HBoxContainer" parent="HUD/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BrushRadius" type="HSlider" parent="HUD/BottomBar"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 50.0
+value = 8.0
+
+[node name="BrushStrength" type="HSlider" parent="HUD/BottomBar"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+max_value = 1.0
+step = 0.01
+value = 0.1
+
+[node name="SaveBtn" type="Button" parent="HUD/BottomBar"]
+layout_mode = 2
+text = "Save"
+
+[node name="LoadBtn" type="Button" parent="HUD/BottomBar"]
+layout_mode = 2
+text = "Load"
+
+[node name="ChronicleBtn" type="Button" parent="HUD/BottomBar"]
+layout_mode = 2
+text = "Log"
+
+[node name="ChroniclePanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 50.0
+offset_bottom = -60.0
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="HUD/ChroniclePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="HUD/ChroniclePanel/Margin"]
+layout_mode = 2
+
+[node name="ChronicleTitle" type="Label" parent="HUD/ChroniclePanel/Margin/VBox"]
+layout_mode = 2
+text = "Chronicle"
+
+[node name="ChronicleText" type="RichTextLabel" parent="HUD/ChroniclePanel/Margin/VBox"]
+custom_minimum_size = Vector2(280, 400)
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+scroll_following = true
+
+[node name="InspectPanel" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 10.0
+offset_top = 50.0
+offset_right = 250.0
+offset_bottom = 250.0
+script = ExtResource("7_inspect")
+
+[node name="MarginContainer" type="MarginContainer" parent="HUD/InspectPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="HUD/InspectPanel/MarginContainer"]
+layout_mode = 2
+
+[node name="InspectTitle" type="Label" parent="HUD/InspectPanel/MarginContainer/VBox"]
+layout_mode = 2
+text = "Inspect"
+
+[node name="InspectText" type="RichTextLabel" parent="HUD/InspectPanel/MarginContainer/VBox"]
+custom_minimum_size = Vector2(220, 160)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RadialMenu" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8_radial")

@@ -1,0 +1,32 @@
+extends Node
+
+# World events
+signal world_generated
+signal tile_changed(world_x: int, world_y: int)
+signal chunk_dirty(chunk_x: int, chunk_y: int)
+
+# Entity events
+signal entity_spawned(entity_id: int)
+signal entity_died(entity_id: int)
+signal entity_selected(entity_id: int)
+
+# Simulation events
+signal sim_tick(tick: int)
+signal sim_paused(paused: bool)
+signal sim_speed_changed(speed: float)
+
+# Building events
+signal building_placed(building_id: String, world_x: int, world_y: int)
+signal building_completed(building_id: String, world_x: int, world_y: int)
+
+# Chronicle events
+signal chronicle_entry_added(year: int, text: String)
+
+# UI events
+signal tool_changed(tool_name: String)
+signal inspect_tile(world_x: int, world_y: int)
+signal inspect_entity(entity_id: int)
+
+# Save events
+signal game_saved(slot: String)
+signal game_loaded(slot: String)

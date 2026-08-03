@@ -1,0 +1,89 @@
+# Scum God — Agent Context
+
+Full project handoff document for Cloud Agents and contributors working on **Scum God**.
+
+## What is Scum God?
+
+**Scum God** is an **Android-first god simulation game** built in **Godot 4**. The player acts as a deity over a **pixel-realistic section of a globe** — not a flat map, but a curved patch of planet with latitude-driven climate.
+
+**Core fantasy:** Terraform land, spawn life, watch societies emerge with freewill, intervene at any level, inspect everything.
+
+**Inspirations:** WorldBox, Dwarf Fortress, RimWorld, Civilization.
+
+## Design Pillars
+
+| Pillar | Meaning |
+|--------|---------|
+| God agency | Player can intervene at tile, entity, faction, or world-rule level |
+| Emergent stories | Wars, alliances, schisms from systems interacting — not scripted quests |
+| Inspectable causality | Every outcome has a traceable chain |
+| Maximum controllability | Data-driven rules editable live |
+| Mobile-first UX | Touch radial menus, pinch zoom, sim speed controls |
+
+## Architecture
+
+```
+┌─────────────────────────────────────────┐
+│  God Layer (GodToolManager, brushes)    │
+├─────────────────────────────────────────┤
+│  Society Layer (SimEntity, VillageManager)│
+├─────────────────────────────────────────┤
+│  World Layer (WorldData, chunks, climate)│
+└─────────────────────────────────────────┘
+         EventBus (signals) + GameConfig (constants)
+```
+
+**Scene tree (`scenes/main.tscn`):**
+```
+Main
+├── WorldManager
+├── SpawnManager
+├── GodToolManager
+├── VillageManager
+├── GameCamera
+└── HUD
+```
+
+## Key Constants (GameConfig)
+
+- WORLD: 256×256, CHUNK: 32, TILE: 8px
+- SEA_LEVEL: 0.42, SIM_TICK_RATE: 10, AI_TICK_RATE: 5
+- SIM_SPEEDS: [0, 1×, 3×, 10×]
+
+## Development Phases
+
+### Phase 1 — DONE
+256×256 world, 9 biomes, procedural generation, god tools, basic hunger AI, camera, HUD, inspect panel.
+
+### Phase 2 — IN PROGRESS (current)
+- [x] Save/load
+- [x] Human names + chronicle log stub
+- [x] Shelter + thirst/warmth needs
+- [x] Village stockpile + farm job
+- [x] Sim speed controls + mobile radial menu
+- [x] Day/night + seasons
+- [x] Buildings: hut, farm, granary
+
+### Phase 3 — Tribes & conflict
+Emergent groups, trust/grudge graph, borders, raiding, leader selection.
+
+### Phase 4 — Civilizations
+Trade, religion, laws, tech tree, diplomacy UI.
+
+### Phase 5 — Stories worth telling
+Chronicle polish, dynasties, disasters, globe curvature shader, sound.
+
+### Phase 6 — Platform
+Scenario editor, mod loader, share codes.
+
+## What NOT to Do
+
+- LLM per NPC → use Utility AI
+- Full tactical combat everywhere → abstract wars
+- 10,000 fully simulated humans → LOD + caps
+- True 3D planet v1 → curved shader on 2D map
+- Hardcoded nations → emergent groups
+
+## File Reference
+
+See README.md for current file structure. All game data is in `data/*.json` for moddability.
