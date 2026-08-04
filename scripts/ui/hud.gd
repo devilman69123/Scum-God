@@ -12,6 +12,7 @@ const MAIN_ACTIONS := [
 	{"id": "load", "icon": "load"},
 	{"id": "chronicle", "icon": "chronicle"},
 	{"id": "diplomacy", "icon": "diplomacy"},
+	{"id": "editor", "icon": "editor"},
 ]
 
 const SPEED_LABELS := ["⏸", "1×", "3×", "10×"]
@@ -34,6 +35,7 @@ const SPEED_LABELS := ["⏸", "1×", "3×", "10×"]
 @onready var brush_strength_slider: HSlider = $BrushPanel/Margin/VBox/BrushStrength
 @onready var chronicle_panel: PanelContainer = $ChroniclePanel
 @onready var diplomacy_panel: PanelContainer = $DiplomacyPanel
+@onready var editor_panel: PanelContainer = $EditorPanel
 @onready var chronicle_text: RichTextLabel = $ChroniclePanel/Margin/VBox/ChronicleText
 @onready var inspect_panel: PanelContainer = $InspectPanel
 @onready var radial_menu: Control = $RadialMenu
@@ -89,6 +91,8 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null, vm: Nod
 	inspect_panel.setup(wm, sm, village_manager)
 	if diplomacy_panel and diplomacy_panel.has_method("setup"):
 		diplomacy_panel.setup(village_manager)
+	if editor_panel and editor_panel.has_method("setup"):
+		editor_panel.setup(wm, sm, village_manager)
 	_selected_tool_index = gtm.current_tool_index
 	_sync_category_for_tool(_selected_tool_index)
 	_rebuild_power_grid()
@@ -149,6 +153,10 @@ func apply_responsive_layout() -> void:
 		diplomacy_panel.offset_left = -chronicle_w - float(insets["right"])
 		diplomacy_panel.offset_top = ScreenLayout.get_top_info_height() + float(insets["top"]) + 8.0
 		diplomacy_panel.offset_bottom = -(ScreenLayout.get_time_dock_height() + float(insets["bottom"]) + 8.0)
+	if editor_panel:
+		editor_panel.offset_left = -chronicle_w - float(insets["right"])
+		editor_panel.offset_top = ScreenLayout.get_top_info_height() + float(insets["top"]) + 8.0
+		editor_panel.offset_bottom = -(ScreenLayout.get_time_dock_height() + float(insets["bottom"]) + 8.0)
 
 	var inspect_w: float = minf(240.0, vp_size.x * 0.55)
 	inspect_panel.position = Vector2(float(insets["left"]) + 4.0, top_info.position.y + top_info.size.y + 6.0)
@@ -301,6 +309,13 @@ func _on_main_action_pressed(action_id: String) -> void:
 		"diplomacy":
 			_toggle_diplomacy()
 			chronicle_panel.visible = false
+			if editor_panel:
+				editor_panel.visible = false
+		"editor":
+			_toggle_editor()
+			chronicle_panel.visible = false
+			if diplomacy_panel:
+				diplomacy_panel.visible = false
 
 func _on_viewport_size_changed() -> void:
 	apply_responsive_layout()
@@ -423,6 +438,10 @@ func _toggle_chronicle() -> void:
 func _toggle_diplomacy() -> void:
 	if diplomacy_panel and diplomacy_panel.has_method("toggle"):
 		diplomacy_panel.toggle()
+
+func _toggle_editor() -> void:
+	if editor_panel and editor_panel.has_method("toggle"):
+		editor_panel.toggle()
 
 func _on_chronicle_entry(_year: int, _text: String) -> void:
 	if chronicle_panel.visible:

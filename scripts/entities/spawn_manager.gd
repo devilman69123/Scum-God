@@ -33,8 +33,21 @@ func setup(wm: Node2D, vm: Node = null) -> void:
 func _social() -> Node:
 	return get_node_or_null("/root/SocialManager")
 
+func reload_data_tables() -> void:
+	spawn_defs.clear()
+	building_defs.clear()
+	_load_spawn_tables()
+	_load_buildings()
+
+func _data_path(filename: String) -> String:
+	var mod_loader := get_node_or_null("/root/ModLoader")
+	if mod_loader:
+		return mod_loader.get_data_path(filename)
+	return "res://data/" + filename
+
 func _load_spawn_tables() -> void:
-	var file := FileAccess.open("res://data/spawn_tables.json", FileAccess.READ)
+	spawn_defs.clear()
+	var file := FileAccess.open(_data_path("spawn_tables.json"), FileAccess.READ)
 	if file == null:
 		push_error("Failed to open spawn_tables.json")
 		return
@@ -47,7 +60,8 @@ func _load_spawn_tables() -> void:
 		spawn_defs[entry["type"]] = entry
 
 func _load_buildings() -> void:
-	var file := FileAccess.open("res://data/buildings.json", FileAccess.READ)
+	building_defs.clear()
+	var file := FileAccess.open(_data_path("buildings.json"), FileAccess.READ)
 	if file == null:
 		push_error("Failed to open buildings.json")
 		return

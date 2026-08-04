@@ -1,0 +1,514 @@
+extends PanelContainer
+
+enum TargetKind { NONE, ENTITY, TILE, VILLAGE }
+
+var world_manager: Node2D
+var spawn_manager: Node2D
+var village_manager: Node
+
+var _target_kind: TargetKind = TargetKind.NONE
+var _entity_id: int = -1
+var _tile_pos: Vector2i = Vector2i(-1, -1)
+var _village_id: int = -1
+var _active_tab: int = 0
+
+var _tab_bar: HBoxContainer
+var _scroll: ScrollContainer
+var _content: VBoxContainer
+var _status_label: Label
+var _field_rows: Dictionary = {}
+
+const TABS := ["Entity", "Village", "Tile", "World", "Rules", "Scenario"]
+
+func _ready() -> void:
+	visible = false
+	_build_shell()
+	EventBus.inspect_tile.connect(_on_inspect_tile)
+	EventBus.inspect_entity.connect(_on_inspect_entity)
+
+func setup(wm: Node2D, sm: Node2D, vm: Node = null) -> void:
+	world_manager = wm
+	spawn_manager = sm
+	village_manager = vm
+
+func toggle() -> void:
+	visible = not visible
+	if visible:
+		_refresh()
+
+func open_for_entity(entity_id: int) -> void:
+	_entity_id = entity_id
+	_target_kind = TargetKind.ENTITY
+	_active_tab = 0
+	visible = true
+	_refresh()
+
+func open_for_tile(world_x: int, world_y: int) -> void:
+	_tile_pos = Vector2i(world_x, world_y)
+	_target_kind = TargetKind.TILE
+	_active_tab = 2
+	visible = true
+	_refresh()
+
+func open_for_village(village_id: int) -> void:
+	_village_id = village_id
+	_target_kind = TargetKind.VILLAGE
+	_active_tab = 1
+	visible = true
+	_refresh()
+
+func _build_shell() -> void:
+	var margin := MarginContainer.new()
+	margin.name = "Margin"
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	add_child(margin)
+
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 6)
+	margin.add_child(root)
+
+	var title_row := HBoxContainer.new()
+	root.add_child(title_row)
+	var title := Label.new()
+	title.text = "⚙ World Editor"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(title)
+	var close_btn := Button.new()
+	close_btn.text = "✕"
+	close_btn.pressed.connect(func(): visible = false)
+	title_row.add_child(close_btn)
+
+	_tab_bar = HBoxContainer.new()
+	_tab_bar.add_theme_constant_override("separation", 4)
+	root.add_child(_tab_bar)
+	for i in TABS.size():
+		var tab_btn := Button.new()
+		tab_btn.text = TABS[i]
+		tab_btn.toggle_mode = true
+		tab_btn.button_pressed = i == 0
+		tab_btn.pressed.connect(_on_tab_pressed.bind(i))
+		_tab_bar.add_child(tab_btn)
+
+	_status_label = Label.new()
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(_status_label)
+
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.custom_minimum_size = Vector2(260, 280)
+	root.add_child(_scroll)
+
+	_content = VBoxContainer.new()
+	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_theme_constant_override("separation", 4)
+	_scroll.add_child(_content)
+
+func _on_tab_pressed(index: int) -> void:
+	_active_tab = index
+	for i in _tab_bar.get_child_count():
+		var btn: Button = _tab_bar.get_child(i)
+		btn.button_pressed = i == index
+	_refresh()
+
+func _on_inspect_tile(world_x: int, world_y: int) -> void:
+	_tile_pos = Vector2i(world_x, world_y)
+	if _target_kind == TargetKind.NONE:
+		_target_kind = TargetKind.TILE
+
+func _on_inspect_entity(entity_id: int) -> void:
+	_entity_id = entity_id
+	if _target_kind == TargetKind.NONE:
+		_target_kind = TargetKind.ENTITY
+
+func _clear_content() -> void:
+	for child in _content.get_children():
+		child.queue_free()
+	_field_rows.clear()
+
+func _refresh() -> void:
+	_clear_content()
+	_update_status()
+	match _active_tab:
+		0: _build_entity_tab()
+		1: _build_village_tab()
+		2: _build_tile_tab()
+		3: _build_world_tab()
+		4: _build_rules_tab()
+		5: _build_scenario_tab()
+
+func _update_status() -> void:
+	match _target_kind:
+		TargetKind.ENTITY:
+			_status_label.text = "Editing entity #%d" % _entity_id if _entity_id >= 0 else "Select an entity (RMB)"
+		TargetKind.TILE:
+			_status_label.text = "Editing tile (%d, %d)" % [_tile_pos.x, _tile_pos.y] if _tile_pos.x >= 0 else "Select a tile (RMB)"
+		TargetKind.VILLAGE:
+			var village = EditorAPI.get_village(_village_id) if _village_id >= 0 else null
+			_status_label.text = "Editing village: %s" % village.name if village else "Pick a village below"
+		_:
+			_status_label.text = "Inspect something, then edit here."
+
+func _build_entity_tab() -> void:
+	_add_section("Selection")
+	var pick_row := HBoxContainer.new()
+	_content.add_child(pick_row)
+	var id_spin := SpinBox.new()
+	id_spin.min_value = 0
+	id_spin.max_value = 99999
+	id_spin.value = maxi(0, _entity_id)
+	pick_row.add_child(id_spin)
+	var pick_btn := Button.new()
+	pick_btn.text = "Load"
+	pick_btn.pressed.connect(func():
+		_entity_id = int(id_spin.value)
+		_target_kind = TargetKind.ENTITY
+		_refresh()
+	)
+	pick_row.add_child(pick_btn)
+
+	var entity: SimEntity = EditorAPI.get_entity(_entity_id) if _entity_id >= 0 else null
+	if entity == null:
+		_add_label("No entity loaded.")
+		_add_spawn_buttons()
+		return
+
+	_add_section(entity.display_name if entity.display_name != "" else SimEntity.EntityType.keys()[entity.entity_type])
+	_add_field_row("Name", entity.display_name, func(v): EditorAPI.set_entity_field(_entity_id, "display_name", v))
+	_add_field_row("Health", entity.health, func(v): EditorAPI.set_entity_field(_entity_id, "health", v), 0, entity.max_health)
+	_add_field_row("Max Health", entity.max_health, func(v): EditorAPI.set_entity_field(_entity_id, "max_health", v), 1, 500)
+	_add_field_row("Hunger", entity.hunger, func(v): EditorAPI.set_entity_field(_entity_id, "hunger", v), 0, 1, 0.01)
+	_add_field_row("Thirst", entity.thirst, func(v): EditorAPI.set_entity_field(_entity_id, "thirst", v), 0, 1, 0.01)
+	_add_field_row("Warmth", entity.warmth, func(v): EditorAPI.set_entity_field(_entity_id, "warmth", v), 0, 1, 0.01)
+	_add_field_row("Speed", entity.speed, func(v): EditorAPI.set_entity_field(_entity_id, "speed", v), 0, 200)
+	_add_field_row("Pos X", entity.position.x, func(v): EditorAPI.set_entity_field(_entity_id, "pos_x", v), 0, GameConfig.WORLD_WIDTH)
+	_add_field_row("Pos Y", entity.position.y, func(v): EditorAPI.set_entity_field(_entity_id, "pos_y", v), 0, GameConfig.WORLD_HEIGHT)
+	_add_field_row("Village ID", entity.village_id, func(v): EditorAPI.set_entity_field(_entity_id, "village_id", v), -1, 999)
+	_add_field_row("Dynasty ID", entity.dynasty_id, func(v): EditorAPI.set_entity_field(_entity_id, "dynasty_id", v), -1, 999)
+	_add_text_field_row("Job", entity.job, func(v): EditorAPI.set_entity_field(_entity_id, "job", v))
+	if entity.is_building():
+		_add_text_field_row("Building Type", entity.building_type, func(v): EditorAPI.set_entity_field(_entity_id, "building_type", v))
+		_add_checkbox_row("Completed", entity.completed, func(v): EditorAPI.set_entity_field(_entity_id, "completed", v))
+
+	_add_section("Actions")
+	var action_row := HBoxContainer.new()
+	_content.add_child(action_row)
+	var kill_btn := Button.new()
+	kill_btn.text = "Kill"
+	kill_btn.pressed.connect(func(): EditorAPI.kill_entity(_entity_id); _refresh())
+	action_row.add_child(kill_btn)
+	var del_btn := Button.new()
+	del_btn.text = "Delete"
+	del_btn.pressed.connect(func(): EditorAPI.delete_entity(_entity_id); _entity_id = -1; _refresh())
+	action_row.add_child(del_btn)
+	var heal_btn := Button.new()
+	heal_btn.text = "Full Heal"
+	heal_btn.pressed.connect(func():
+		EditorAPI.set_entity_field(_entity_id, "health", entity.max_health)
+		EditorAPI.set_entity_field(_entity_id, "hunger", 0)
+		EditorAPI.set_entity_field(_entity_id, "thirst", 0)
+		EditorAPI.set_entity_field(_entity_id, "warmth", 1)
+		_refresh()
+	)
+	action_row.add_child(heal_btn)
+
+func _add_spawn_buttons() -> void:
+	_add_section("Spawn at map center")
+	var row := HBoxContainer.new()
+	_content.add_child(row)
+	for type_name in ["HUMAN", "ANIMAL", "FOOD", "TREE"]:
+		var btn := Button.new()
+		btn.text = type_name
+		btn.pressed.connect(_spawn_entity_type.bind(type_name))
+		row.add_child(btn)
+
+func _spawn_entity_type(type_name: String) -> void:
+	var pos := Vector2(GameConfig.WORLD_WIDTH / 2, GameConfig.WORLD_HEIGHT / 2)
+	_entity_id = EditorAPI.spawn_entity_at(type_name, pos)
+	_target_kind = TargetKind.ENTITY
+	_refresh()
+
+func _build_village_tab() -> void:
+	_add_section("Village picker")
+	var vm := village_manager
+	if vm == null:
+		_add_label("Village manager unavailable.")
+		return
+	for vid in vm.villages:
+		var village: VillageManager.Village = vm.get_village(vid)
+		if village == null:
+			continue
+		var btn := Button.new()
+		btn.text = "%d: %s" % [vid, village.name]
+		btn.pressed.connect(func():
+			_village_id = vid
+			_target_kind = TargetKind.VILLAGE
+			_refresh()
+		)
+		_content.add_child(btn)
+
+	var village: VillageManager.Village = EditorAPI.get_village(_village_id)
+	if village == null:
+		_add_label("Select a village above.")
+		var create_btn := Button.new()
+		create_btn.text = "Create village at center"
+		create_btn.pressed.connect(func():
+			_village_id = EditorAPI.create_village_at(Vector2(GameConfig.WORLD_WIDTH / 2, GameConfig.WORLD_HEIGHT / 2), "New Village")
+			_target_kind = TargetKind.VILLAGE
+			_refresh()
+		)
+		_content.add_child(create_btn)
+		return
+
+	_add_section(village.name)
+	_add_text_field_row("Name", village.name, func(v): EditorAPI.set_village_field(_village_id, "name", v))
+	_add_field_row("Food", int(village.stockpile.get("food", 0)), func(v): EditorAPI.set_village_field(_village_id, "food", v), 0, 9999)
+	_add_field_row("Wood", int(village.stockpile.get("wood", 0)), func(v): EditorAPI.set_village_field(_village_id, "wood", v), 0, 9999)
+	_add_field_row("Faith", village.faith, func(v): EditorAPI.set_village_field(_village_id, "faith", v), 0, 1, 0.01)
+	_add_field_row("Tech Pts", village.tech_points, func(v): EditorAPI.set_village_field(_village_id, "tech_points", v), 0, 9999)
+	_add_field_row("Territory", village.territory_radius, func(v): EditorAPI.set_village_field(_village_id, "territory_radius", v), 8, 120)
+	_add_text_field_row("Mood", village.mood, func(v): EditorAPI.set_village_field(_village_id, "mood", v))
+	_add_field_row("Leader ID", village.leader_id, func(v): EditorAPI.set_village_field(_village_id, "leader_id", v), -1, 9999)
+
+	var civ := get_node_or_null("/root/CivilizationManager")
+	if civ:
+		_add_section("Religion")
+		for entry in civ.config.get("religions", []):
+			var rid: String = entry.get("id", "")
+			var rbtn := CheckBox.new()
+			rbtn.text = entry.get("name", rid)
+			rbtn.button_pressed = village.religion_id == rid
+			rbtn.toggled.connect(func(on: bool):
+				if on:
+					EditorAPI.set_village_field(_village_id, "religion_id", rid)
+					_refresh()
+			)
+			_content.add_child(rbtn)
+
+		_add_section("Laws")
+		for entry in civ.config.get("laws", []):
+			var lid: String = entry.get("id", "")
+			var lbtn := CheckBox.new()
+			lbtn.text = entry.get("name", lid)
+			lbtn.button_pressed = village.has_law(lid)
+			lbtn.toggled.connect(func(on: bool): EditorAPI.set_village_law(_village_id, lid, on))
+			_content.add_child(lbtn)
+
+		_add_section("Tech")
+		for entry in civ.config.get("techs", []):
+			var tid: String = entry.get("id", "")
+			var tbtn := CheckBox.new()
+			tbtn.text = "%s (%d)" % [entry.get("name", tid), int(entry.get("cost", 0))]
+			tbtn.button_pressed = village.has_tech(tid)
+			tbtn.toggled.connect(func(on: bool): EditorAPI.set_village_tech(_village_id, tid, on))
+			_content.add_child(tbtn)
+
+	_add_section("Relations")
+	var social := get_node_or_null("/root/SocialManager")
+	if social:
+		for other_id in vm.villages:
+			if other_id == _village_id:
+				continue
+			var other: VillageManager.Village = vm.get_village(other_id)
+			if other == null:
+				continue
+			var rel: float = social.get_relation(_village_id, other_id)
+			_add_field_row("vs %s" % other.name, rel, func(v): EditorAPI.set_relation(_village_id, other_id, v), -1, 1, 0.05)
+
+	_add_section("Disasters")
+	for disaster_id in ["drought", "plague", "wildfire", "blight"]:
+		var dbtn := Button.new()
+		dbtn.text = "Trigger %s" % disaster_id.capitalize()
+		dbtn.pressed.connect(func(): EditorAPI.trigger_disaster(disaster_id, _village_id))
+		_content.add_child(dbtn)
+
+func _build_tile_tab() -> void:
+	if world_manager == null:
+		_add_label("World unavailable.")
+		return
+	if _tile_pos.x < 0:
+		_add_label("Right-click a tile to edit it.")
+		return
+	var tile: WorldTile = world_manager.get_world_data().get_tile(_tile_pos.x, _tile_pos.y)
+	if tile == null:
+		_add_label("Invalid tile.")
+		return
+	_add_section("Tile (%d, %d)" % [_tile_pos.x, _tile_pos.y])
+	_add_field_row("Elevation", tile.elevation, func(v): EditorAPI.set_tile_field(_tile_pos.x, _tile_pos.y, "elevation", v), 0, 1, 0.01)
+	_add_field_row("Moisture", tile.moisture, func(v): EditorAPI.set_tile_field(_tile_pos.x, _tile_pos.y, "moisture", v), 0, 1, 0.01)
+	_add_field_row("Temperature", tile.temperature, func(v): EditorAPI.set_tile_field(_tile_pos.x, _tile_pos.y, "temperature", v), 0, 1, 0.01)
+	_add_field_row("Fertility", tile.fertility, func(v): EditorAPI.set_tile_field(_tile_pos.x, _tile_pos.y, "fertility", v), 0, 1, 0.01)
+	_add_section("Biome")
+	var registry: BiomeRegistry = world_manager.get_biome_registry()
+	for biome_id in registry.biomes:
+		var btn := Button.new()
+		btn.text = registry.get_name(biome_id)
+		btn.pressed.connect(func():
+			EditorAPI.set_tile_field(_tile_pos.x, _tile_pos.y, "biome_id", biome_id)
+			_refresh()
+		)
+		_content.add_child(btn)
+
+func _build_world_tab() -> void:
+	_add_section("Time")
+	_add_field_row("Year", TimeManager.year, func(v): _apply_time(int(v), TimeManager.season, int(TimeManager.day) % GameConfig.DAYS_PER_SEASON), 1, 9999)
+	_add_field_row("Season", TimeManager.season, func(v): _apply_time(TimeManager.year, int(v), int(TimeManager.day) % GameConfig.DAYS_PER_SEASON), 0, 3)
+	_add_field_row("Day in season", int(TimeManager.day) % GameConfig.DAYS_PER_SEASON + 1, func(v): _apply_time(TimeManager.year, TimeManager.season, int(v) - 1), 1, GameConfig.DAYS_PER_SEASON)
+	if spawn_manager:
+		_add_field_row("Sim tick", spawn_manager.sim_tick_count, func(v): EditorAPI.set_sim_tick(int(v)), 0, 9999999)
+	if world_manager:
+		_add_label("World seed: %d" % world_manager.get_world_seed())
+	_add_section("Chronicle")
+	var chronicle_edit := LineEdit.new()
+	chronicle_edit.placeholder_text = "Custom chronicle entry..."
+	_content.add_child(chronicle_edit)
+	var log_btn := Button.new()
+	log_btn.text = "Log entry"
+	log_btn.pressed.connect(func():
+		if chronicle_edit.text.strip_edges() != "":
+			EditorAPI.log_chronicle(chronicle_edit.text.strip_edges())
+			chronicle_edit.text = ""
+	)
+	_content.add_child(log_btn)
+
+func _apply_time(year: int, season: int, day_in_season: int) -> void:
+	EditorAPI.set_time_state(year, season, day_in_season)
+
+func _build_rules_tab() -> void:
+	_add_section("Data files (mods override built-in)")
+	var file_pick := OptionButton.new()
+	for filename in ModLoader.DATA_FILES:
+		file_pick.add_item(filename)
+	_content.add_child(file_pick)
+
+	var json_edit := TextEdit.new()
+	json_edit.custom_minimum_size = Vector2(240, 160)
+	json_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_content.add_child(json_edit)
+
+	var load_btn := Button.new()
+	load_btn.text = "Load into editor"
+	load_btn.pressed.connect(func():
+		var fname: String = ModLoader.DATA_FILES[file_pick.selected]
+		var data: Dictionary = ModLoader.load_json(fname)
+		json_edit.text = JSON.stringify(data, "\t")
+	)
+	_content.add_child(load_btn)
+
+	var row := HBoxContainer.new()
+	_content.add_child(row)
+	var save_mod_btn := Button.new()
+	save_mod_btn.text = "Save mod"
+	save_mod_btn.pressed.connect(func():
+		var fname: String = ModLoader.DATA_FILES[file_pick.selected]
+		var json := JSON.new()
+		if json.parse(json_edit.text) == OK and json.data is Dictionary:
+			ModLoader.save_mod_json(fname, json.data)
+			ModLoader.reload_game_data()
+	)
+	row.add_child(save_mod_btn)
+	var reload_btn := Button.new()
+	reload_btn.text = "Reload all"
+	reload_btn.pressed.connect(func(): ModLoader.reload_game_data())
+	row.add_child(reload_btn)
+
+	var overrides: Array = ModLoader.list_mod_overrides()
+	if not overrides.is_empty():
+		_add_label("Active overrides: " + ", ".join(overrides))
+
+func _build_scenario_tab() -> void:
+	_add_section("Save / load scenarios")
+	var name_edit := LineEdit.new()
+	name_edit.placeholder_text = "Scenario name"
+	_content.add_child(name_edit)
+	var save_btn := Button.new()
+	save_btn.text = "Save scenario"
+	save_btn.pressed.connect(func():
+		var n := name_edit.text.strip_edges()
+		if n != "":
+			EditorAPI.save_scenario(n)
+	)
+	_content.add_child(save_btn)
+
+	_add_label("Saved scenarios:")
+	for scenario_name in EditorAPI.list_scenarios():
+		var row := HBoxContainer.new()
+		_content.add_child(row)
+		var lbl := Label.new()
+		lbl.text = scenario_name
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(lbl)
+		var load_btn := Button.new()
+		load_btn.text = "Load"
+		load_btn.pressed.connect(func(): EditorAPI.load_scenario(scenario_name))
+		row.add_child(load_btn)
+
+	_add_section("Share code")
+	var share_out := LineEdit.new()
+	share_out.placeholder_text = "Generated code appears here"
+	_content.add_child(share_out)
+	var gen_btn := Button.new()
+	gen_btn.text = "Generate share code"
+	gen_btn.pressed.connect(func(): share_out.text = EditorAPI.encode_share_code())
+	_content.add_child(gen_btn)
+	var share_in := TextEdit.new()
+	share_in.custom_minimum_size = Vector2(240, 80)
+	share_in.placeholder_text = "Paste share code here"
+	_content.add_child(share_in)
+	var import_btn := Button.new()
+	import_btn.text = "Import share code"
+	import_btn.pressed.connect(func():
+		if EditorAPI.decode_share_code(share_in.text):
+			share_in.text = ""
+	)
+	_content.add_child(import_btn)
+
+func _add_section(title: String) -> void:
+	var lbl := Label.new()
+	lbl.text = "[ %s ]" % title
+	_content.add_child(lbl)
+
+func _add_label(text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_content.add_child(lbl)
+
+func _add_field_row(label: String, value: Variant, apply: Callable, min_v: float = -9999, max_v: float = 9999, step: float = 1.0) -> void:
+	var row := HBoxContainer.new()
+	_content.add_child(row)
+	var lbl := Label.new()
+	lbl.text = label
+	lbl.custom_minimum_size.x = 90
+	row.add_child(lbl)
+	var spin := SpinBox.new()
+	spin.min_value = min_v
+	spin.max_value = max_v
+	spin.step = step
+	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spin.value = float(value)
+	spin.value_changed.connect(func(v: float): apply.call(v))
+	row.add_child(spin)
+
+func _add_text_field_row(label: String, value: String, apply: Callable) -> void:
+	var row := HBoxContainer.new()
+	_content.add_child(row)
+	var lbl := Label.new()
+	lbl.text = label
+	lbl.custom_minimum_size.x = 90
+	row.add_child(lbl)
+	var edit := LineEdit.new()
+	edit.text = value
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.text_submitted.connect(func(t: String): apply.call(t))
+	edit.focus_exited.connect(func(): apply.call(edit.text))
+	row.add_child(edit)
+
+func _add_checkbox_row(label: String, value: bool, apply: Callable) -> void:
+	var cb := CheckBox.new()
+	cb.text = label
+	cb.button_pressed = value
+	cb.toggled.connect(func(on: bool): apply.call(on))
+	_content.add_child(cb)

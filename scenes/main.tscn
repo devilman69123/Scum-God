@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/ui/radial_menu.gd" id="8_radial"]
 [ext_resource type="Script" path="res://scripts/entities/village_manager.gd" id="9_village"]
 [ext_resource type="Script" path="res://scripts/ui/diplomacy_panel.gd" id="10_diplomacy"]
+[ext_resource type="Script" path="res://scripts/ui/editor_panel.gd" id="11_editor"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -242,6 +243,19 @@ size_flags_vertical = 3
 bbcode_enabled = true
 scroll_following = true
 
+scroll_following = true
+
+[node name="EditorPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 50.0
+offset_bottom = -60.0
+grow_vertical = 2
+script = ExtResource("11_editor")
+
 [node name="InspectPanel" type="PanelContainer" parent="HUD"]
 visible = false
 anchors_preset = 0
@@ -264,6 +278,10 @@ layout_mode = 2
 [node name="InspectTitle" type="Label" parent="HUD/InspectPanel/MarginContainer/VBox"]
 layout_mode = 2
 text = "🔍 Inspect"
+
+[node name="EditBtn" type="Button" parent="HUD/InspectPanel/MarginContainer/VBox"]
+layout_mode = 2
+text = "✏ Edit in World Editor"
 
 [node name="InspectText" type="RichTextLabel" parent="HUD/InspectPanel/MarginContainer/VBox"]
 custom_minimum_size = Vector2(180, 140)

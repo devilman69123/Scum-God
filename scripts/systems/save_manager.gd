@@ -84,6 +84,34 @@ func load_game(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 	ChronicleManager.log_custom("The world was loaded from a save.")
 	return true
 
+func load_from_data(data: Dictionary) -> bool:
+	if main_node == null:
+		push_error("SaveManager: main_node not set")
+		return false
+	var version: String = data.get("version", "0.0.0")
+	if version != GameConfig.SAVE_VERSION:
+		push_warning("Save version %s differs from current %s — loading best-effort" % [version, GameConfig.SAVE_VERSION])
+	main_node.world_manager.deserialize(data.get("world", {}))
+	main_node.spawn_manager.deserialize(data.get("entities", {}))
+	main_node.village_manager.deserialize(data.get("villages", {}))
+	ChronicleManager.deserialize(data.get("chronicle", {}))
+	TimeManager.deserialize(data.get("time", {}))
+	NameGenerator.deserialize(data.get("names", {}))
+	var social := _social()
+	if social:
+		social.deserialize(data.get("social", {}))
+	var civ := _civ()
+	if civ:
+		civ.deserialize(data.get("civilization", {}))
+	var dynasty := _dynasty()
+	if dynasty:
+		dynasty.deserialize(data.get("dynasties", {}))
+	var disasters := _disasters()
+	if disasters:
+		disasters.deserialize(data.get("disasters", {}))
+	EventBus.game_loaded.emit("scenario")
+	return true
+
 func has_save(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 	return FileAccess.file_exists(GameConfig.SAVE_PATH + slot + ".json")
 

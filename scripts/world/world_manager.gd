@@ -73,6 +73,34 @@ func _modify_tile(world_x: int, world_y: int) -> void:
 	chunk.dirty = true
 	EventBus.chunk_dirty.emit(cx, cy, lx, ly)
 
+func set_tile_properties(world_x: int, world_y: int, props: Dictionary) -> bool:
+	var tile := world_data.get_tile(world_x, world_y)
+	if tile == null:
+		return false
+	if props.has("elevation"):
+		tile.elevation = clampf(float(props["elevation"]), 0.0, 1.0)
+	if props.has("moisture"):
+		tile.moisture = clampf(float(props["moisture"]), 0.0, 1.0)
+	if props.has("temperature"):
+		tile.temperature = clampf(float(props["temperature"]), 0.0, 1.0)
+	if props.has("fertility"):
+		tile.fertility = clampf(float(props["fertility"]), 0.0, 1.0)
+	if props.has("biome_id"):
+		tile.biome_id = str(props["biome_id"])
+	_modify_tile(world_x, world_y)
+	return true
+
+func reload_biomes() -> void:
+	var path := "res://data/biomes.json"
+	var mod_loader := get_node_or_null("/root/ModLoader")
+	if mod_loader:
+		path = mod_loader.get_data_path("biomes.json")
+	biome_registry.load_from_json(path)
+	for key in chunk_renderers:
+		var renderer: ChunkRenderer = chunk_renderers[key]
+		renderer.biome_registry = biome_registry
+		renderer.refresh()
+
 func raise_land(world_x: int, world_y: int, amount: float) -> void:
 	var tile := world_data.get_tile(world_x, world_y)
 	if tile == null:

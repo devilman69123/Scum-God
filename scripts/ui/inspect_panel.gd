@@ -4,10 +4,15 @@ var inspect_label: RichTextLabel
 var world_manager: Node2D
 var spawn_manager: Node2D
 var village_manager: Node
+var _last_entity_id: int = -1
+var _last_tile: Vector2i = Vector2i(-1, -1)
 
 func _ready() -> void:
 	visible = false
 	inspect_label = $MarginContainer/VBox/InspectText
+	var edit_btn: Button = $MarginContainer/VBox/EditBtn
+	if edit_btn:
+		edit_btn.pressed.connect(_on_edit_pressed)
 	EventBus.inspect_tile.connect(_on_inspect_tile)
 	EventBus.inspect_entity.connect(_on_inspect_entity)
 
@@ -34,6 +39,8 @@ func _on_inspect_tile(world_x: int, world_y: int) -> void:
 	text += "Fertility: %.2f\n" % tile.fertility
 	text += "Walkable: %s" % ("Yes" if world_manager.is_walkable(world_x, world_y) else "No")
 	inspect_label.text = text
+	_last_tile = Vector2i(world_x, world_y)
+	_last_entity_id = -1
 	visible = true
 
 func _on_inspect_entity(entity_id: int) -> void:
@@ -56,7 +63,20 @@ func _on_inspect_entity(entity_id: int) -> void:
 			text += _format_village_civ(entity.village_id)
 			text += _format_village_relations(entity.village_id)
 	inspect_label.text = text
+	_last_entity_id = entity_id
+	_last_tile = Vector2i(-1, -1)
 	visible = true
+
+func _on_edit_pressed() -> void:
+	var editor := get_tree().root.get_node_or_null("Main/HUD/EditorPanel")
+	if editor == null:
+		return
+	if _last_entity_id >= 0 and editor.has_method("open_for_entity"):
+		editor.open_for_entity(_last_entity_id)
+	elif _last_tile.x >= 0 and editor.has_method("open_for_tile"):
+		editor.open_for_tile(_last_tile.x, _last_tile.y)
+	elif editor.has_method("toggle"):
+		editor.toggle()
 
 func _format_village_civ(village_id: int) -> String:
 	if village_manager == null:

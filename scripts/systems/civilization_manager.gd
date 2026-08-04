@@ -7,9 +7,9 @@ var _trade_accum: int = 0
 var _faith_accum: int = 0
 
 func _ready() -> void:
-	_load_config()
+	apply_config(_load_config_data())
 
-func _load_config() -> void:
+func apply_config(data: Dictionary) -> void:
 	var defaults := {
 		"trade_min_relation": 0.25,
 		"trade_interval_ticks": 60,
@@ -28,13 +28,39 @@ func _load_config() -> void:
 		"techs": [],
 	}
 	config = defaults.duplicate()
-	var file := FileAccess.open("res://data/civilization.json", FileAccess.READ)
-	if file == null:
-		return
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) == OK:
-		for key in json.data:
-			config[key] = json.data[key]
+	for key in data:
+		config[key] = data[key]
+
+func _load_config_data() -> Dictionary:
+	var defaults := {
+		"trade_min_relation": 0.25,
+		"trade_interval_ticks": 60,
+		"trade_food_amount": 3,
+		"trade_wood_amount": 2,
+		"trade_relation_bonus": 0.05,
+		"tech_tick_interval": 100,
+		"tech_points_per_member": 1,
+		"tech_points_per_surplus_food": 1,
+		"faith_growth_per_tick": 0.002,
+		"tithe_faith_multiplier": 2.0,
+		"same_religion_relation_bonus": 0.08,
+		"default_laws": ["communal_stores"],
+		"religions": [],
+		"laws": [],
+		"techs": [],
+	}
+	var result := defaults.duplicate()
+	var mod_loader := get_node_or_null("/root/ModLoader")
+	var raw: Dictionary = mod_loader.load_json("civilization.json") if mod_loader else {}
+	if raw.is_empty():
+		var file := FileAccess.open("res://data/civilization.json", FileAccess.READ)
+		if file:
+			var json := JSON.new()
+			if json.parse(file.get_as_text()) == OK and json.data is Dictionary:
+				raw = json.data
+	for key in raw:
+		result[key] = raw[key]
+	return result
 
 func init_village(village: VillageManager.Village, village_manager: VillageManager) -> void:
 	if village.religion_id == "":

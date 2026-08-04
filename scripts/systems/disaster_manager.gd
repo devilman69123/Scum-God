@@ -5,22 +5,41 @@ var active_disasters: Array = []
 var _check_accum: int = 0
 
 func _ready() -> void:
-	_load_config()
+	apply_config(_load_config_data())
 
-func _load_config() -> void:
+func apply_config(data: Dictionary) -> void:
 	config = {
 		"check_interval_ticks": 200,
 		"base_chance_per_check": 0.04,
 		"min_village_members": 2,
 		"disasters": [],
 	}
+	for key in data:
+		config[key] = data[key]
+
+func _load_config_data() -> Dictionary:
+	var mod_loader := get_node_or_null("/root/ModLoader")
+	if mod_loader:
+		return mod_loader.load_json("disasters.json")
 	var file := FileAccess.open("res://data/disasters.json", FileAccess.READ)
 	if file == null:
-		return
+		return {}
 	var json := JSON.new()
-	if json.parse(file.get_as_text()) == OK:
-		for key in json.data:
-			config[key] = json.data[key]
+	if json.parse(file.get_as_text()) == OK and json.data is Dictionary:
+		return json.data
+	return {}
+
+func trigger_disaster_by_id(disaster_id: String, village_manager: VillageManager, spawn_manager: Node2D, sim_tick: int, village_id: int = -1) -> bool:
+	var options: Array = config.get("disasters", [])
+	for entry in options:
+		if entry.get("id", "") == disaster_id:
+			if village_id < 0:
+				village_id = _pick_village(village_manager)
+			if village_id < 0:
+				return false
+			_trigger_disaster(entry, village_manager, spawn_manager, sim_tick, village_id)
+			return true
+	return false
 
 func tick(village_manager: VillageManager, spawn_manager: Node2D, sim_tick: int) -> void:
 	_tick_active(village_manager, spawn_manager, sim_tick)
@@ -79,9 +98,9 @@ func _try_trigger_random(village_manager: VillageManager, spawn_manager: Node2D,
 			break
 	_trigger_disaster(picked, village_manager, spawn_manager, sim_tick)
 
-func _trigger_disaster(def: Dictionary, village_manager: VillageManager, spawn_manager: Node2D, sim_tick: int) -> void:
+func _trigger_disaster(def: Dictionary, village_manager: VillageManager, spawn_manager: Node2D, sim_tick: int, forced_village_id: int = -1) -> void:
 	var disaster_id: String = def.get("id", "")
-	var village_id := _pick_village(village_manager)
+	var village_id := forced_village_id if forced_village_id >= 0 else _pick_village(village_manager)
 	if village_id < 0:
 		return
 	var village: VillageManager.Village = village_manager.get_village(village_id)
@@ -159,7 +178,7 @@ func _destroy_random_building(village: VillageManager.Village, spawn_manager: No
 	if spawn_manager.has_method("remove_entity"):
 		spawn_manager.remove_entity(target_id)
 
-func _destroy_trees_near(center: Vector2, count: int, spawn_manager: Node2D) -> void:
+func _destroy_trees_near(center: Vector2, count: int, spawn_manager: Node2D, village_manager: VillageManager = null, village_id: int = -1) -> void:
 	var trees: Array = []
 	for id in spawn_manager.get_entities():
 		var entity: SimEntity = spawn_manager.get_entities()[id]
@@ -173,6 +192,8 @@ func _destroy_trees_near(center: Vector2, count: int, spawn_manager: Node2D) -> 
 		if spawn_manager.has_method("remove_entity"):
 			spawn_manager.remove_entity(entry.id)
 			removed += 1
+	if removed > 0 and village_manager and village_id >= 0:
+		village_manager.deposit(village_id, "wood", removed * GameConfig.TREE_WOOD_YIELD)
 
 func serialize() -> Dictionary:
 	return {"active_disasters": active_disasters.duplicate(true)}

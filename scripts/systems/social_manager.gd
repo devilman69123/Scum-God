@@ -5,9 +5,9 @@ var relations: Dictionary = {}
 var _trespass_cooldowns: Dictionary = {}
 
 func _ready() -> void:
-	_load_config()
+	apply_config(ModLoader.load_json("social.json"))
 
-func _load_config() -> void:
+func apply_config(data: Dictionary) -> void:
 	var defaults := {
 		"territory_radius_base": 24,
 		"trespass_grudge": 0.08,
@@ -27,13 +27,27 @@ func _load_config() -> void:
 		"village_ai_interval_ticks": 40,
 	}
 	config = defaults.duplicate()
+	for key in data:
+		config[key] = data[key]
+
+func _load_builtin_social() -> Dictionary:
 	var file := FileAccess.open("res://data/social.json", FileAccess.READ)
 	if file == null:
-		return
+		return {}
 	var json := JSON.new()
-	if json.parse(file.get_as_text()) == OK:
-		for key in json.data:
-			config[key] = json.data[key]
+	if json.parse(file.get_as_text()) == OK and json.data is Dictionary:
+		return json.data
+	return {}
+
+func _load_config() -> void:
+	apply_config(_load_builtin_social())
+
+func set_relation_value(village_a: int, village_b: int, value: float) -> void:
+	if village_a == village_b:
+		return
+	var key := _pair_key(village_a, village_b)
+	relations[key] = clampf(value, -1.0, 1.0)
+	EventBus.relation_changed.emit(village_a, village_b, float(relations[key]))
 
 func _pair_key(a: int, b: int) -> String:
 	if a > b:

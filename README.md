@@ -42,15 +42,18 @@ Scum-God/
     └── ui/         # HUD, inspect panel, radial menu
 ```
 
-## Current Status — Phase 5
+## Current Status — Phase 6
 
-Phase 4 (trade, religion, laws, tech, diplomacy) is complete. Phase 5 adds narrative and atmosphere:
+Phase 5 (dynasties, disasters, chronicle polish, globe shader, audio) is complete. Phase 6 adds full god-level editing control:
 
-- **Chronicle polish** — categorized, color-coded history entries (war, trade, disaster, dynasty, etc.)
-- **Dynasties** — family lines with succession bias; shown in inspect panel
-- **Disasters** — drought, plague, wildfire, and blight (`data/disasters.json`)
-- **Globe shader** — terrain chunks curve toward the poles for a spherical-planet feel
-- **Sound** — procedural tones for births, deaths, tools, buildings, disasters, and trade
+- **World Editor** — Main tab → gear icon, or Inspect → "Edit in World Editor"
+  - **Entity** — name, health, needs, job, position, village/dynasty, kill/heal/delete, spawn
+  - **Village** — stockpile, faith, tech, laws, religion, relations, trigger disasters
+  - **Tile** — elevation, moisture, temperature, fertility, biome
+  - **World** — year/season/day, sim tick, custom chronicle entries
+  - **Rules** — edit JSON data files live; save mods to `user://mods/data/`
+  - **Scenario** — save/load scenarios; generate/import `SGOD1:` share codes
+- **Mod loader** — drop JSON overrides in `user://mods/data/` to change game rules without rebuilding
 
 See `AGENT_CONTEXT.md` for full vision, architecture, and development roadmap.
 

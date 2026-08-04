@@ -57,6 +57,7 @@ static func get_ui_icon(icon_id: String) -> Texture2D:
 		"load": _draw_load(img)
 		"chronicle": _draw_scroll(img)
 		"diplomacy": _draw_diplomacy(img)
+		"editor": _draw_editor(img)
 		"inspect": _draw_inspect(img)
 		_: _draw_unknown(img)
 	var tex := ImageTexture.create_from_image(img)
@@ -270,6 +271,17 @@ static func _draw_diplomacy(img: Image) -> void:
 	_px(img, 11, 11, gold); _px(img, 12, 11, gold)
 	_px(img, 11, 12, gold); _px(img, 12, 12, gold)
 	_px(img, 11, 13, gold); _px(img, 12, 13, gold)
+
+static func _draw_editor(img: Image) -> void:
+	var gear := Color("#c8c8c8")
+	var hole := Color("#3a2818")
+	_px(img, 12, 7, gear); _px(img, 11, 8, gear); _px(img, 13, 8, gear)
+	_px(img, 10, 9, gear); _px(img, 14, 9, gear)
+	_px(img, 10, 10, gear); _px(img, 11, 10, hole); _px(img, 12, 10, hole); _px(img, 13, 10, gear); _px(img, 14, 10, gear)
+	_px(img, 10, 11, gear); _px(img, 11, 11, hole); _px(img, 12, 11, hole); _px(img, 13, 11, gear); _px(img, 14, 11, gear)
+	_px(img, 10, 12, gear); _px(img, 14, 12, gear)
+	_px(img, 11, 13, gear); _px(img, 12, 13, gear); _px(img, 13, 13, gear)
+	_px(img, 12, 14, gear)
 
 static func _draw_inspect(img: Image) -> void:
 	var glass := Color("#7ec8f0")

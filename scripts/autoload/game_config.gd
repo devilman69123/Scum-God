@@ -34,7 +34,7 @@ const DAYS_PER_SEASON: int = 30
 # Save
 const SAVE_PATH: String = "user://saves/"
 const SAVE_SLOT_DEFAULT: String = "slot_1"
-const SAVE_VERSION: String = "0.5.0"
+const SAVE_VERSION: String = "0.6.0"
 
 # Farming
 const FARM_COOLDOWN: float = 8.0

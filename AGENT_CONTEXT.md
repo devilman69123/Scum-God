@@ -86,8 +86,11 @@ Main
 - [x] Globe curvature shader on terrain chunks
 - [x] Procedural SFX via AudioManager (birth, death, disaster, tool, building, trade)
 
-### Phase 6 — Platform
-Scenario editor, mod loader, share codes.
+### Phase 6 — Platform (in progress)
+- [x] World Editor panel — edit entities, villages, tiles, time, relations, disasters
+- [x] Mod loader — override `data/*.json` from `user://mods/data/`
+- [x] Scenario save/load + share codes (`SGOD1:` base64)
+- [ ] In-game rule presets / scenario templates UI polish
 
 ## What NOT to Do
 
