@@ -48,12 +48,12 @@ func _initialize() -> void:
 
 	village.tech_points = 20
 	civ._tick_tech(vm)
-	if village.tech_unlocked.is_empty():
-		errors.append("Tech research should unlock at least one tech")
+	if village.skills_unlocked.is_empty():
+		errors.append("Tech research should unlock at least one skill")
 
 	var village2: VillageManager.Village = vm.create_village(village.center + Vector2(70, 0))
-	village2.tech_unlocked.append("trade_1")
-	village.tech_unlocked.append("trade_1")
+	village2.skills_unlocked.append("trade_1")
+	village.skills_unlocked.append("trade_1")
 	vm.deposit(village_id, "food", 2)
 	vm.deposit(village_id, "wood", 5)
 	vm.deposit(village2.id, "food", 20)
@@ -76,8 +76,8 @@ func _initialize() -> void:
 		var reloaded: VillageManager.Village = vm.get_village(village_id)
 		if reloaded.religion_id != village.religion_id:
 			errors.append("Village religion lost after save/load")
-		if reloaded.tech_unlocked.size() != village.tech_unlocked.size():
-			errors.append("Village tech lost after save/load")
+		if reloaded.skills_unlocked.size() != village.skills_unlocked.size():
+			errors.append("Village skills lost after save/load")
 	save_mgr.delete_save("civ_test")
 
 	if errors.is_empty():

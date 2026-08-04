@@ -187,13 +187,31 @@ func set_village_law(village_id: int, law_id: String, enabled: bool) -> void:
 		village.laws.erase(law_id)
 
 func set_village_tech(village_id: int, tech_id: String, enabled: bool) -> void:
+	set_village_skill(village_id, tech_id, enabled)
+
+func set_village_skill(village_id: int, skill_id: String, enabled: bool) -> void:
 	var village := get_village(village_id)
 	if village == null:
 		return
-	if enabled and tech_id not in village.tech_unlocked:
-		village.tech_unlocked.append(tech_id)
-	elif not enabled:
-		village.tech_unlocked.erase(tech_id)
+	if enabled:
+		if skill_id not in village.skills_unlocked:
+			village.skills_unlocked.append(skill_id)
+	else:
+		village.skills_unlocked.erase(skill_id)
+
+func set_village_skill_researchable(village_id: int, skill_id: String, enabled: bool) -> void:
+	var village := get_village(village_id)
+	if village == null:
+		return
+	if village.skills_researchable.is_empty():
+		var civ := get_node_or_null("/root/CivilizationManager")
+		if civ:
+			village.skills_researchable = (civ.skill_trees.get("default_researchable", []) as Array).duplicate()
+	if enabled:
+		if skill_id not in village.skills_researchable:
+			village.skills_researchable.append(skill_id)
+	else:
+		village.skills_researchable.erase(skill_id)
 
 func create_village_at(center: Vector2, name: String = "") -> int:
 	var vm := _villages()

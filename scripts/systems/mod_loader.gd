@@ -10,6 +10,7 @@ const DATA_FILES: Array = [
 	"buildings.json",
 	"spawn_tables.json",
 	"biomes.json",
+	"skill_trees.json",
 ]
 
 func _ready() -> void:
@@ -58,6 +59,8 @@ func reload_game_data() -> void:
 	var civ := get_node_or_null("/root/CivilizationManager")
 	if civ and civ.has_method("apply_config"):
 		civ.apply_config(load_json("civilization.json"))
+	if civ and civ.has_method("reload_skill_trees"):
+		civ.reload_skill_trees()
 	var disasters := get_node_or_null("/root/DisasterManager")
 	if disasters and disasters.has_method("apply_config"):
 		disasters.apply_config(load_json("disasters.json"))

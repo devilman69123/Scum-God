@@ -102,11 +102,23 @@ func _format_village_civ(village_id: int) -> String:
 		for law_id in village.laws:
 			law_names.append(civ.get_law_name(law_id))
 		lines.append("Laws: %s" % ", ".join(law_names))
-	if village.tech_unlocked.size() > 0:
-		var tech_names: Array = []
-		for tech_id in village.tech_unlocked:
-			tech_names.append(civ.get_tech_name(tech_id))
-		lines.append("Tech: %s" % ", ".join(tech_names))
+	if village.skills_unlocked.size() > 0:
+		var by_tree: Dictionary = {}
+		for skill_id in village.skills_unlocked:
+			var def: Dictionary = civ.get_skill_def(skill_id)
+			var tree_id: String = def.get("tree", "tech")
+			if not by_tree.has(tree_id):
+				by_tree[tree_id] = []
+			(by_tree[tree_id] as Array).append(civ.get_skill_name(skill_id))
+		for tree_id in by_tree:
+			lines.append("%s: %s" % [civ.get_tree_name(tree_id), ", ".join(by_tree[tree_id])])
+		var crops: Array = []
+		for skill_id in village.skills_unlocked:
+			var crop: String = str(civ.get_skill_def(skill_id).get("effects", {}).get("unlock_crop", ""))
+			if crop != "":
+				crops.append(crop.capitalize())
+		if crops.size() > 0:
+			lines.append("Crop knowledge: %s" % ", ".join(crops))
 	return "\n".join(lines)
 
 func _format_village_relations(village_id: int) -> String:

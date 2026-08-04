@@ -1,13 +1,18 @@
 extends Node
 
 var config: Dictionary = {}
+var skill_trees: Dictionary = {}
 var _trade_cooldowns: Dictionary = {}
 var _tech_accum: int = 0
 var _trade_accum: int = 0
 var _faith_accum: int = 0
 
 func _ready() -> void:
+	_load_all_config()
+
+func _load_all_config() -> void:
 	apply_config(_load_config_data())
+	_load_skill_trees()
 
 func apply_config(data: Dictionary) -> void:
 	var defaults := {
@@ -30,6 +35,43 @@ func apply_config(data: Dictionary) -> void:
 	config = defaults.duplicate()
 	for key in data:
 		config[key] = data[key]
+
+func _load_skill_trees() -> void:
+	var mod_loader := get_node_or_null("/root/ModLoader")
+	var raw: Dictionary = mod_loader.load_json("skill_trees.json") if mod_loader else {}
+	if raw.is_empty():
+		var file := FileAccess.open("res://data/skill_trees.json", FileAccess.READ)
+		if file:
+			var json := JSON.new()
+			if json.parse(file.get_as_text()) == OK and json.data is Dictionary:
+				raw = json.data
+	skill_trees = {
+		"trees": raw.get("trees", []),
+		"skills": raw.get("skills", []),
+		"starting_skills": raw.get("starting_skills", []),
+		"default_researchable": raw.get("default_researchable", []),
+	}
+	_merge_legacy_techs()
+
+func _merge_legacy_techs() -> void:
+	var skills: Array = skill_trees.get("skills", [])
+	var known_ids: Dictionary = {}
+	for entry in skills:
+		known_ids[entry.get("id", "")] = true
+	for entry in config.get("techs", []):
+		var tech_id: String = entry.get("id", "")
+		if tech_id == "" or known_ids.has(tech_id):
+			continue
+		skills.append({
+			"id": tech_id,
+			"name": entry.get("name", tech_id),
+			"tree": "tech",
+			"cost": entry.get("cost", 5),
+			"prerequisites": [],
+			"effects": entry.get("effects", {}),
+			"description": entry.get("description", ""),
+		})
+	skill_trees["skills"] = skills
 
 func _load_config_data() -> Dictionary:
 	var defaults := {
@@ -73,6 +115,117 @@ func init_village(village: VillageManager.Village, village_manager: VillageManag
 		_apply_religion_to_neighbors(village, village_manager)
 	if village.laws.is_empty():
 		village.laws = (config.get("default_laws", []) as Array).duplicate()
+	if village.skills_unlocked.is_empty():
+		for skill_id in skill_trees.get("starting_skills", []):
+			if skill_id not in village.skills_unlocked:
+				village.skills_unlocked.append(skill_id)
+	if village.skills_researchable.is_empty():
+		village.skills_researchable = (skill_trees.get("default_researchable", []) as Array).duplicate()
+
+func get_trees() -> Array:
+	return skill_trees.get("trees", [])
+
+func get_skills() -> Array:
+	return skill_trees.get("skills", [])
+
+func get_skill_def(skill_id: String) -> Dictionary:
+	for entry in get_skills():
+		if entry.get("id", "") == skill_id:
+			return entry
+	return {}
+
+func get_skills_by_tree(tree_id: String) -> Array:
+	var result: Array = []
+	for entry in get_skills():
+		if entry.get("tree", "") == tree_id:
+			result.append(entry)
+	return result
+
+func get_tree_name(tree_id: String) -> String:
+	for entry in get_trees():
+		if entry.get("id", "") == tree_id:
+			return entry.get("name", tree_id)
+	return tree_id.capitalize()
+
+func get_skill_name(skill_id: String) -> String:
+	var def := get_skill_def(skill_id)
+	if def.is_empty():
+		return skill_id.capitalize()
+	return def.get("name", skill_id)
+
+func get_tech_name(tech_id: String) -> String:
+	return get_skill_name(tech_id)
+
+func prerequisites_met(village: VillageManager.Village, skill_id: String) -> bool:
+	var def := get_skill_def(skill_id)
+	if def.is_empty():
+		return true
+	for prereq in def.get("prerequisites", []):
+		if not village.has_skill(str(prereq)):
+			return false
+	return true
+
+func can_research(village: VillageManager.Village, skill_id: String) -> bool:
+	if village == null or village.has_skill(skill_id):
+		return false
+	if not village.can_research_skill(skill_id):
+		return false
+	if not prerequisites_met(village, skill_id):
+		return false
+	var cost: int = int(get_skill_def(skill_id).get("cost", 0))
+	return village.tech_points >= cost
+
+func knows_crop(village: VillageManager.Village, crop_subtype: String) -> bool:
+	if village == null or crop_subtype == "":
+		return false
+	for skill_id in village.skills_unlocked:
+		var effects: Dictionary = get_skill_def(skill_id).get("effects", {})
+		if str(effects.get("unlock_crop", "")) == crop_subtype:
+			return true
+	return false
+
+func can_build(village: VillageManager.Village, building_id: String) -> bool:
+	if village == null:
+		return true
+	for skill_id in village.skills_unlocked:
+		var effects: Dictionary = get_skill_def(skill_id).get("effects", {})
+		if str(effects.get("can_build", "")) == building_id:
+			return true
+	# Starter villages can always build hut/farm until abilities are enforced strictly.
+	if building_id in ["hut", "farm", "granary"]:
+		return true
+	return false
+
+func has_ability(village: VillageManager.Village, ability_key: String) -> bool:
+	if village == null:
+		return false
+	for skill_id in village.skills_unlocked:
+		var effects: Dictionary = get_skill_def(skill_id).get("effects", {})
+		if effects.get(ability_key, false):
+			return true
+	return false
+
+func unlock_skill(village: VillageManager.Village, skill_id: String, spend_points: bool = false) -> bool:
+	if village == null or village.has_skill(skill_id):
+		return false
+	var def := get_skill_def(skill_id)
+	if def.is_empty():
+		return false
+	var cost: int = int(def.get("cost", 0))
+	if spend_points and village.tech_points < cost:
+		return false
+	if spend_points:
+		village.tech_points -= cost
+	village.skills_unlocked.append(skill_id)
+	var bus := get_node_or_null("/root/EventBus")
+	if bus:
+		bus.tech_unlocked.emit(village.id, skill_id)
+		if bus.has_signal("skill_unlocked"):
+			bus.skill_unlocked.emit(village.id, skill_id)
+	var chronicle := get_node_or_null("/root/ChronicleManager")
+	if chronicle:
+		chronicle.log_tech_unlocked(village.name, def.get("name", skill_id))
+	return true
 
 func _apply_religion_to_neighbors(village: VillageManager.Village, village_manager: VillageManager) -> void:
 	var social := get_node_or_null("/root/SocialManager")
@@ -130,22 +283,19 @@ func _tick_tech(village_manager: VillageManager) -> void:
 		_try_research(village)
 
 func _try_research(village: VillageManager.Village) -> void:
-	for entry in config.get("techs", []):
-		var tech_id: String = entry.get("id", "")
-		if tech_id == "" or tech_id in village.tech_unlocked:
+	var candidates: Array = []
+	for entry in get_skills():
+		var skill_id: String = entry.get("id", "")
+		if skill_id == "" or not can_research(village, skill_id):
 			continue
-		var cost: int = int(entry.get("cost", 99))
-		if village.tech_points < cost:
-			continue
-		village.tech_points -= cost
-		village.tech_unlocked.append(tech_id)
-		var bus := get_node_or_null("/root/EventBus")
-		if bus:
-			bus.tech_unlocked.emit(village.id, tech_id)
-		var chronicle := get_node_or_null("/root/ChronicleManager")
-		if chronicle:
-			chronicle.log_tech_unlocked(village.name, entry.get("name", tech_id))
+		candidates.append(entry)
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("cost", 0)) < int(b.get("cost", 0))
+	)
+	if candidates.is_empty():
 		return
+	var pick: Dictionary = candidates[0]
+	unlock_skill(village, pick.get("id", ""), true)
 
 func _tick_trade(village_manager: VillageManager, sim_tick: int) -> void:
 	var social := get_node_or_null("/root/SocialManager")
@@ -156,7 +306,7 @@ func _tick_trade(village_manager: VillageManager, sim_tick: int) -> void:
 	var wood_amt: int = int(config.get("trade_wood_amount", 2))
 	for vid in village_manager.villages:
 		var village: VillageManager.Village = village_manager.get_village(vid)
-		if village == null or not village.has_tech("trade_1"):
+		if village == null or not village.has_skill("trade_1"):
 			continue
 		var partner_id := _find_trade_partner(vid, village_manager, social, min_relation)
 		if partner_id < 0:
@@ -189,7 +339,7 @@ func _find_trade_partner(village_id: int, village_manager: VillageManager, socia
 		if social.get_relation(village_id, other_id) < min_relation:
 			continue
 		var other: VillageManager.Village = village_manager.get_village(other_id)
-		if other == null or not other.has_tech("trade_1"):
+		if other == null or not other.has_skill("trade_1"):
 			continue
 		var other_food: int = int(other.stockpile.get("food", 0))
 		var other_wood: int = int(other.stockpile.get("wood", 0))
@@ -216,7 +366,6 @@ func _execute_trade(a_id: int, b_id: int, village_manager: VillageManager, food_
 	var b_food: int = int(b.stockpile.get("food", 0))
 	var b_wood: int = int(b.stockpile.get("wood", 0))
 
-	# A buys food by paying wood.
 	if a_food < 6 and b_food >= food_amt + 2 and a_wood >= wood_amt:
 		var wood_paid: int = village_manager.withdraw(a_id, "wood", wood_amt)
 		if wood_paid < wood_amt:
@@ -230,7 +379,6 @@ func _execute_trade(a_id: int, b_id: int, village_manager: VillageManager, food_
 		_emit_trade(a, b, a_id, b_id)
 		return true
 
-	# A buys wood by paying food.
 	if a_wood < 4 and b_wood >= wood_amt + 1 and a_food >= food_amt:
 		var food_paid: int = village_manager.withdraw(a_id, "food", food_amt)
 		if food_paid < food_amt:
@@ -269,12 +417,6 @@ func get_law_name(law_id: String) -> String:
 			return entry.get("name", law_id)
 	return law_id.capitalize()
 
-func get_tech_name(tech_id: String) -> String:
-	for entry in config.get("techs", []):
-		if entry.get("id", "") == tech_id:
-			return entry.get("name", tech_id)
-	return tech_id.capitalize()
-
 func get_diplomacy_stance(relation: float) -> String:
 	if relation >= 0.6:
 		return "allied"
@@ -285,31 +427,20 @@ func get_diplomacy_stance(relation: float) -> String:
 	return "hostile"
 
 func get_farm_yield_bonus(village: VillageManager.Village) -> int:
-	if village == null:
-		return 0
-	var bonus := 0
-	if village.has_tech("agriculture_1"):
-		bonus += _tech_effect_int("agriculture_1", "farm_yield_bonus", 1)
-	return bonus
+	return _sum_effect_int(village, "farm_yield_bonus")
 
 func get_food_storage_bonus(village: VillageManager.Village) -> int:
-	if village == null:
-		return 0
-	if village.has_tech("storage_1"):
-		return _tech_effect_int("storage_1", "food_storage_bonus", 5)
-	return 0
+	return _sum_effect_int(village, "food_storage_bonus")
 
 func get_relation_bonus(village: VillageManager.Village) -> float:
-	if village == null:
-		return 0.0
-	if village.has_tech("diplomacy_1"):
-		return _tech_effect_float("diplomacy_1", "relation_bonus", 0.1)
-	return 0.0
+	return _sum_effect_float(village, "relation_bonus")
 
 func can_launch_raid(village: VillageManager.Village) -> bool:
 	if village == null:
 		return true
-	return not village.has_law("war_ban")
+	if village.has_law("war_ban"):
+		return false
+	return has_ability(village, "raid_enabled") or village.has_skill("raid_warfare")
 
 func ignores_trespass(village: VillageManager.Village) -> bool:
 	if village == null:
@@ -321,21 +452,28 @@ func get_farm_deposit_amount(village: VillageManager.Village) -> int:
 	if village and village.has_law("communal_stores"):
 		amount += 1
 	amount += get_farm_yield_bonus(village)
+	amount += _sum_effect_int(village, "farm_skill")
 	return amount
 
-func _tech_effect_int(tech_id: String, key: String, fallback: int) -> int:
-	for entry in config.get("techs", []):
-		if entry.get("id", "") == tech_id:
-			var effects: Dictionary = entry.get("effects", {})
-			return int(effects.get(key, fallback))
-	return fallback
+func _sum_effect_int(village: VillageManager.Village, key: String) -> int:
+	if village == null:
+		return 0
+	var total := 0
+	for skill_id in village.skills_unlocked:
+		var effects: Dictionary = get_skill_def(skill_id).get("effects", {})
+		if effects.has(key):
+			total += int(effects.get(key, 0))
+	return total
 
-func _tech_effect_float(tech_id: String, key: String, fallback: float) -> float:
-	for entry in config.get("techs", []):
-		if entry.get("id", "") == tech_id:
-			var effects: Dictionary = entry.get("effects", {})
-			return float(effects.get(key, fallback))
-	return fallback
+func _sum_effect_float(village: VillageManager.Village, key: String) -> float:
+	if village == null:
+		return 0.0
+	var total := 0.0
+	for skill_id in village.skills_unlocked:
+		var effects: Dictionary = get_skill_def(skill_id).get("effects", {})
+		if effects.has(key):
+			total += float(effects.get(key, 0.0))
+	return total
 
 func serialize() -> Dictionary:
 	return {
@@ -350,3 +488,6 @@ func deserialize(data: Dictionary) -> void:
 	_tech_accum = int(data.get("tech_accum", 0))
 	_trade_accum = int(data.get("trade_accum", 0))
 	_faith_accum = int(data.get("faith_accum", 0))
+
+func reload_skill_trees() -> void:
+	_load_skill_trees()

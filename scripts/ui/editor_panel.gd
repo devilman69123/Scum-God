@@ -308,16 +308,37 @@ func _build_village_tab() -> void:
 			lbtn.toggled.connect(_on_law_toggled.bind(lid))
 			_content.add_child(lbtn)
 
-		_add_section("Tech")
-		for entry in civ.config.get("techs", []):
-			var tid: String = entry.get("id", "")
-			var tbtn := CheckBox.new()
-			tbtn.text = "%s (%d)" % [entry.get("name", tid), int(entry.get("cost", 0))]
-			tbtn.set_block_signals(true)
-			tbtn.button_pressed = village.has_tech(tid)
-			tbtn.set_block_signals(false)
-			tbtn.toggled.connect(_on_tech_toggled.bind(tid))
-			_content.add_child(tbtn)
+		_add_section("Skill Trees")
+		for tree_entry in civ.get_trees():
+			var tree_id: String = tree_entry.get("id", "")
+			_add_label("%s — %s" % [tree_entry.get("name", tree_id), tree_entry.get("description", "")])
+			for skill_entry in civ.get_skills_by_tree(tree_id):
+				var sid: String = skill_entry.get("id", "")
+				var row := HBoxContainer.new()
+				_content.add_child(row)
+				var info := Label.new()
+				var prereqs: Array = skill_entry.get("prerequisites", [])
+				var prereq_text := ""
+				if not prereqs.is_empty():
+					prereq_text = " (needs %s)" % ", ".join(prereqs)
+				info.text = "%s [%d]%s" % [skill_entry.get("name", sid), int(skill_entry.get("cost", 0)), prereq_text]
+				info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				row.add_child(info)
+				var unlocked := CheckBox.new()
+				unlocked.text = "Has"
+				unlocked.set_block_signals(true)
+				unlocked.button_pressed = village.has_skill(sid)
+				unlocked.set_block_signals(false)
+				unlocked.toggled.connect(_on_skill_toggled.bind(sid))
+				row.add_child(unlocked)
+				var researchable := CheckBox.new()
+				researchable.text = "Can unlock"
+				researchable.set_block_signals(true)
+				researchable.button_pressed = village.skills_researchable.is_empty() or sid in village.skills_researchable
+				researchable.set_block_signals(false)
+				researchable.toggled.connect(_on_skill_researchable_toggled.bind(sid))
+				row.add_child(researchable)
 
 	_add_section("Relations")
 	var social := get_node_or_null("/root/SocialManager")
@@ -532,8 +553,14 @@ func _on_religion_toggled(rid: String, on: bool) -> void:
 func _on_law_toggled(lid: String, on: bool) -> void:
 	EditorAPI.set_village_law(_village_id, lid, on)
 
+func _on_skill_toggled(sid: String, on: bool) -> void:
+	EditorAPI.set_village_skill(_village_id, sid, on)
+
+func _on_skill_researchable_toggled(sid: String, on: bool) -> void:
+	EditorAPI.set_village_skill_researchable(_village_id, sid, on)
+
 func _on_tech_toggled(tid: String, on: bool) -> void:
-	EditorAPI.set_village_tech(_village_id, tid, on)
+	EditorAPI.set_village_skill(_village_id, tid, on)
 
 func _on_relation_changed(other_id: int, value: float) -> void:
 	EditorAPI.set_relation(_village_id, other_id, value)

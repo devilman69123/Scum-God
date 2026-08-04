@@ -1,0 +1,152 @@
+{
+  "trees": [
+    {"id": "tech", "name": "Technology", "description": "Infrastructure and civic advances."},
+    {"id": "skill", "name": "Skills", "description": "Practical crafts and survival arts."},
+    {"id": "ability", "name": "Abilities", "description": "What the tribe is allowed to do."},
+    {"id": "knowledge", "name": "Knowledge", "description": "Crops, resources, and specialized know-how."}
+  ],
+  "starting_skills": ["foraging", "farming", "crop_wheat", "raid_warfare"],
+  "default_researchable": [
+    "foraging", "hunting", "farming", "herding",
+    "agriculture_1", "storage_1", "trade_1", "diplomacy_1", "smithing_1",
+    "build_farms", "build_granary", "raid_warfare",
+    "crop_wheat", "crop_corn", "crop_carrot"
+  ],
+  "skills": [
+    {
+      "id": "foraging",
+      "name": "Foraging",
+      "tree": "skill",
+      "cost": 0,
+      "prerequisites": [],
+      "description": "Gather wild berries and edible plants.",
+      "effects": {"forage_bonus": 1}
+    },
+    {
+      "id": "hunting",
+      "name": "Hunting",
+      "tree": "skill",
+      "cost": 4,
+      "prerequisites": ["foraging"],
+      "description": "Track and hunt wild animals.",
+      "effects": {"hunt_enabled": true}
+    },
+    {
+      "id": "farming",
+      "name": "Farming",
+      "tree": "skill",
+      "cost": 6,
+      "prerequisites": ["foraging"],
+      "description": "Basic cultivation and field tending.",
+      "effects": {"farm_skill": 1}
+    },
+    {
+      "id": "herding",
+      "name": "Herding",
+      "tree": "skill",
+      "cost": 8,
+      "prerequisites": ["hunting"],
+      "description": "Tame and manage livestock.",
+      "effects": {"herd_enabled": true}
+    },
+    {
+      "id": "agriculture_1",
+      "name": "Irrigation",
+      "tree": "tech",
+      "cost": 5,
+      "prerequisites": ["farming"],
+      "description": "Channel water to fields for better yields.",
+      "effects": {"farm_yield_bonus": 1}
+    },
+    {
+      "id": "storage_1",
+      "name": "Masonry",
+      "tree": "tech",
+      "cost": 8,
+      "prerequisites": ["farming"],
+      "description": "Stone construction and larger food stores.",
+      "effects": {"food_storage_bonus": 5}
+    },
+    {
+      "id": "smithing_1",
+      "name": "Bronze Working",
+      "tree": "tech",
+      "cost": 10,
+      "prerequisites": ["storage_1"],
+      "description": "Metal tools improve wood gathering.",
+      "effects": {"wood_gather_bonus": 1}
+    },
+    {
+      "id": "trade_1",
+      "name": "Trade Routes",
+      "tree": "tech",
+      "cost": 10,
+      "prerequisites": ["diplomacy_1"],
+      "description": "Establish routes to exchange goods.",
+      "effects": {"enables_trade": true}
+    },
+    {
+      "id": "diplomacy_1",
+      "name": "Envoys",
+      "tree": "tech",
+      "cost": 12,
+      "prerequisites": [],
+      "description": "Formal messengers improve relations.",
+      "effects": {"relation_bonus": 0.1}
+    },
+    {
+      "id": "build_farms",
+      "name": "Field Layout",
+      "tree": "ability",
+      "cost": 5,
+      "prerequisites": ["farming"],
+      "description": "Tribe may construct farms.",
+      "effects": {"can_build": "farm"}
+    },
+    {
+      "id": "build_granary",
+      "name": "Granary Plans",
+      "tree": "ability",
+      "cost": 7,
+      "prerequisites": ["storage_1", "build_farms"],
+      "description": "Tribe may construct granaries.",
+      "effects": {"can_build": "granary"}
+    },
+    {
+      "id": "raid_warfare",
+      "name": "Raid Tactics",
+      "tree": "ability",
+      "cost": 9,
+      "prerequisites": ["hunting"],
+      "description": "Organized raiding parties.",
+      "effects": {"raid_enabled": true}
+    },
+    {
+      "id": "crop_wheat",
+      "name": "Wheat Cultivation",
+      "tree": "knowledge",
+      "cost": 4,
+      "prerequisites": ["farming"],
+      "description": "Grow and harvest wheat.",
+      "effects": {"unlock_crop": "wheat"}
+    },
+    {
+      "id": "crop_corn",
+      "name": "Corn Cultivation",
+      "tree": "knowledge",
+      "cost": 6,
+      "prerequisites": ["crop_wheat"],
+      "description": "Grow and harvest corn.",
+      "effects": {"unlock_crop": "corn"}
+    },
+    {
+      "id": "crop_carrot",
+      "name": "Carrot Cultivation",
+      "tree": "knowledge",
+      "cost": 5,
+      "prerequisites": ["farming"],
+      "description": "Grow and harvest carrots.",
+      "effects": {"unlock_crop": "carrot"}
+    }
+  ]
+}

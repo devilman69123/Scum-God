@@ -492,7 +492,12 @@ func _find_nearest_food(entity: SimEntity) -> int:
 		entity.position,
 		entities,
 		80.0,
-		func(other: SimEntity) -> bool: return other.is_consumable()
+		func(other: SimEntity) -> bool:
+			if other.is_consumable() and other.entity_type == SimEntity.EntityType.FOOD:
+				return true
+			if other.is_crop_mature():
+				return _can_use_crop(entity, other)
+			return false
 	)
 
 func _find_nearest_tree(entity: SimEntity) -> int:
@@ -602,8 +607,20 @@ func _find_nearest_mature_crop(entity: SimEntity) -> int:
 		entity.position,
 		entities,
 		72.0,
-		func(other: SimEntity) -> bool: return other.is_crop_mature()
+		func(other: SimEntity) -> bool:
+			return other.is_crop_mature() and _can_use_crop(entity, other)
 	)
+
+func _can_use_crop(entity: SimEntity, crop: SimEntity) -> bool:
+	if not crop.is_crop_mature():
+		return false
+	if entity.village_id < 0 or village_manager == null:
+		return true
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	var civ := _civ()
+	if village == null or civ == null:
+		return true
+	return civ.knows_crop(village, crop.subtype)
 
 func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 	if entities.size() >= GameConfig.entity_cap:

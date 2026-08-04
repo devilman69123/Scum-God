@@ -39,12 +39,17 @@ func refresh() -> void:
 		lines.append("[b]%s[/b]" % village.name)
 		lines.append("  Leader: %s" % (leader if leader != "" else "—"))
 		lines.append("  Faith: %s (%.0f%%)" % [religion, village.faith * 100.0])
-		lines.append("  Tech: %d pts, %d unlocked" % [village.tech_points, village.tech_unlocked.size()])
-		if village.tech_unlocked.size() > 0:
-			var tech_names: Array = []
-			for tech_id in village.tech_unlocked:
-				tech_names.append(civ.get_tech_name(tech_id))
-			lines.append("    %s" % ", ".join(tech_names))
+		lines.append("  Skills: %d pts, %d unlocked" % [village.tech_points, village.skills_unlocked.size()])
+		if village.skills_unlocked.size() > 0:
+			var by_tree: Dictionary = {}
+			for skill_id in village.skills_unlocked:
+				var def: Dictionary = civ.get_skill_def(skill_id)
+				var tree_id: String = def.get("tree", "tech")
+				if not by_tree.has(tree_id):
+					by_tree[tree_id] = []
+				(by_tree[tree_id] as Array).append(civ.get_skill_name(skill_id))
+			for tree_id in by_tree:
+				lines.append("    %s: %s" % [civ.get_tree_name(tree_id), ", ".join(by_tree[tree_id])])
 		if village.laws.size() > 0:
 			var law_names: Array = []
 			for law_id in village.laws:

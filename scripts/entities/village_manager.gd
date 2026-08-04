@@ -25,14 +25,23 @@ class Village:
 	var religion_id: String = ""
 	var faith: float = 0.35
 	var laws: Array = []
-	var tech_unlocked: Array = []
+	var skills_unlocked: Array = []
+	var skills_researchable: Array = []
 	var tech_points: int = 0
+
+	func has_skill(skill_id: String) -> bool:
+		return skill_id in skills_unlocked
+
+	func has_tech(tech_id: String) -> bool:
+		return has_skill(tech_id)
+
+	func can_research_skill(skill_id: String, allow_all_when_empty: bool = true) -> bool:
+		if skills_researchable.is_empty():
+			return allow_all_when_empty
+		return skill_id in skills_researchable
 
 	func has_law(law_id: String) -> bool:
 		return law_id in laws
-
-	func has_tech(tech_id: String) -> bool:
-		return tech_id in tech_unlocked
 
 	func to_dict() -> Dictionary:
 		return {
@@ -50,7 +59,9 @@ class Village:
 			"religion_id": religion_id,
 			"faith": faith,
 			"laws": laws,
-			"tech_unlocked": tech_unlocked,
+			"skills_unlocked": skills_unlocked,
+			"skills_researchable": skills_researchable,
+			"tech_unlocked": skills_unlocked,
 			"tech_points": tech_points,
 		}
 
@@ -71,7 +82,8 @@ class Village:
 		religion_id = data.get("religion_id", "")
 		faith = data.get("faith", 0.35)
 		laws = data.get("laws", [])
-		tech_unlocked = data.get("tech_unlocked", [])
+		skills_unlocked = data.get("skills_unlocked", data.get("tech_unlocked", []))
+		skills_researchable = data.get("skills_researchable", [])
 		tech_points = data.get("tech_points", 0)
 
 	func contains_point(pos: Vector2) -> bool:
