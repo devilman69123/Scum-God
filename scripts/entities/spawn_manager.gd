@@ -1049,17 +1049,25 @@ func _draw() -> void:
 				continue
 			if not visible.has_point(village.center):
 				continue
-			var center_px := village.center * GameConfig.TILE_SIZE + Vector2(GameConfig.TILE_SIZE / 2.0, GameConfig.TILE_SIZE / 2.0)
+			var center_px := (village.center * GameConfig.TILE_SIZE + Vector2(GameConfig.TILE_SIZE / 2.0, GameConfig.TILE_SIZE / 2.0)).floor()
 			var radius_px: float = village.territory_radius * GameConfig.TILE_SIZE
-			draw_arc(center_px, radius_px, 0, TAU, 48, Color(village.color, 0.35), 2.0)
+			var fill_color := Color(village.color.r, village.color.g, village.color.b, 0.14)
+			var border_color := Color(village.color.r, village.color.g, village.color.b, 0.58)
+			draw_circle(center_px, radius_px, fill_color)
+			draw_arc(center_px, radius_px, 0, TAU, 64, border_color, 1.5, true)
 	for id in entities:
 		var entity: SimEntity = entities[id]
 		if not entity.alive and not entity.is_building() and not entity.is_crop():
 			continue
 		if not visible.has_point(entity.position):
 			continue
-		var draw_pos := entity.position * GameConfig.TILE_SIZE + Vector2(GameConfig.TILE_SIZE / 2.0, GameConfig.TILE_SIZE / 2.0)
-		EntityArt.draw_entity(self, entity, draw_pos)
+		var draw_pos := (entity.position * GameConfig.TILE_SIZE + Vector2(GameConfig.TILE_SIZE / 2.0, GameConfig.TILE_SIZE / 2.0)).floor()
+		var shirt_color := Color.TRANSPARENT
+		if entity.village_id >= 0 and village_manager:
+			var v: VillageManager.Village = village_manager.get_village(entity.village_id)
+			if v:
+				shirt_color = v.color
+		EntityArt.draw_entity(self, entity, draw_pos, shirt_color)
 		if GameConfig.draw_need_bars and entity.is_human() and entity.alive:
 			EntityArt.draw_need_bars(self, draw_pos, entity)
 

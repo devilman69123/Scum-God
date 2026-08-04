@@ -1,6 +1,8 @@
 class_name TileArt
 extends RefCounted
 
+const Palette = preload("res://scripts/world/world_palette.gd")
+
 # WorldBox-inspired pixel palette helpers and tile painting.
 
 static func paint_tile(
@@ -12,11 +14,12 @@ static func paint_tile(
 	world_x: int,
 	world_y: int
 ) -> void:
-	var base := biome_registry.get_color(tile.biome_id)
+	var base := Palette.tile_variant_color(
+		biome_registry.get_color(tile.biome_id), world_x, world_y
+	)
 	var size := GameConfig.TILE_SIZE
 	var rng := _tile_rng(world_x, world_y)
 
-	# Flat fill
 	for ty in size:
 		for tx in size:
 			image.set_pixel(px + tx, py + ty, base)
@@ -28,9 +31,13 @@ static func paint_tile(
 			_paint_sand(image, px, py, base, rng)
 		"grassland":
 			_paint_grass(image, px, py, base, rng, false)
+			if rng % 11 == 0:
+				_paint_tree(image, px, py, rng, 0)
 		"forest":
 			_paint_grass(image, px, py, base, rng, true)
-			_paint_tree(image, px, py, rng)
+			_paint_tree(image, px, py, rng, 0)
+			if rng % 3 == 0:
+				_paint_tree(image, px, py, rng + 7, 2)
 		"desert":
 			_paint_sand(image, px, py, base, rng)
 		"tundra":
@@ -40,7 +47,6 @@ static func paint_tile(
 		"mountain":
 			_paint_mountain(image, px, py, base, tile.elevation, rng)
 
-	# WorldBox land tiles have a subtle bottom-right edge shadow
 	if biome_registry.is_walkable(tile.biome_id):
 		_paint_land_shadow(image, px, py, size)
 
@@ -49,44 +55,47 @@ static func _tile_rng(wx: int, wy: int) -> int:
 
 static func _paint_water(image: Image, px: int, py: int, base: Color, rng: int) -> void:
 	var size := GameConfig.TILE_SIZE
-	var highlight := base.lightened(0.18)
-	var shadow := base.darkened(0.12)
-	# Wave speckles
-	for i in 3:
+	var highlight := base.lightened(0.22)
+	var shadow := base.darkened(0.14)
+	var shimmer := Palette.WATER_HIGHLIGHT.lerp(base, 0.35)
+	for i in 4:
 		var tx := (rng + i * 17) % (size - 1) + 1
 		var ty := (rng + i * 31) % (size - 2) + 1
-		image.set_pixel(px + tx, py + ty, highlight)
-	# Darker depth line at bottom
+		image.set_pixel(px + tx, py + ty, highlight if i % 2 == 0 else shimmer)
 	for tx in range(1, size - 1):
 		image.set_pixel(px + tx, py + size - 1, shadow)
+	# Horizontal wave lines
+	var wave_y := py + 2 + (rng % 3)
+	for tx in range(1, size - 1, 2):
+		image.set_pixel(px + tx, wave_y, highlight.darkened(0.05))
 
 static func _paint_sand(image: Image, px: int, py: int, base: Color, rng: int) -> void:
 	var size := GameConfig.TILE_SIZE
 	var grain := base.darkened(0.08)
-	for i in 4:
+	var bright := base.lightened(0.06)
+	for i in 5:
 		var tx := (rng + i * 13) % size
 		var ty := (rng + i * 23) % size
-		image.set_pixel(px + tx, py + ty, grain)
+		image.set_pixel(px + tx, py + ty, grain if i % 2 == 0 else bright)
 
 static func _paint_grass(image: Image, px: int, py: int, base: Color, rng: int, dark: bool) -> void:
 	var size := GameConfig.TILE_SIZE
-	var sprout := base.lightened(0.15) if not dark else base.lightened(0.08)
-	for i in 5:
+	var sprout := base.lightened(0.18) if not dark else base.lightened(0.10)
+	var shadow := base.darkened(0.06)
+	for i in 6:
 		var tx := (rng + i * 11) % size
 		var ty := (rng + i * 19) % size
-		image.set_pixel(px + tx, py + ty, sprout)
+		image.set_pixel(px + tx, py + ty, sprout if i % 3 != 0 else shadow)
 
-static func _paint_tree(image: Image, px: int, py: int, rng: int) -> void:
+static func _paint_tree(image: Image, px: int, py: int, rng: int, offset_x: int = 0) -> void:
 	var size := GameConfig.TILE_SIZE
-	var cx := px + size / 2
+	var cx := px + size / 2 + offset_x
 	var cy := py + size / 2
-	var trunk := Color("#5c3d1e")
-	var leaves := Color("#2d7a28") if (rng % 2) == 0 else Color("#358f2e")
-	var leaves2 := leaves.lightened(0.12)
-	# Trunk
+	var trunk := Palette.TREE_TRUNK
+	var leaves := Palette.tree_leaves_for_seed(rng)
+	var leaves2 := Palette.tree_leaves_light_for_seed(rng)
 	image.set_pixel(cx, cy + 1, trunk)
 	image.set_pixel(cx, cy + 2, trunk)
-	# Foliage blob (WorldBox-style round tree)
 	image.set_pixel(cx - 1, cy - 1, leaves)
 	image.set_pixel(cx, cy - 1, leaves2)
 	image.set_pixel(cx + 1, cy - 1, leaves)
@@ -99,23 +108,22 @@ static func _paint_snow(image: Image, px: int, py: int, base: Color, rng: int) -
 	var size := GameConfig.TILE_SIZE
 	var sparkle := Color("#ffffff")
 	var shade := Color("#c8d8e8")
-	for i in 3:
+	for i in 4:
 		var tx := (rng + i * 7) % size
 		var ty := (rng + i * 29) % size
 		image.set_pixel(px + tx, py + ty, sparkle)
 	image.set_pixel(px + size - 1, py + size - 1, shade)
+	image.set_pixel(px, py + size - 1, shade)
 
 static func _paint_mountain(image: Image, px: int, py: int, base: Color, elevation: float, rng: int) -> void:
 	var size := GameConfig.TILE_SIZE
 	var rock := base.darkened(0.15)
 	var peak := Color("#e8ecf0") if elevation > 0.82 else base.lightened(0.1)
 	var cx := px + size / 2
-	# Rocky texture
-	for i in 4:
+	for i in 5:
 		var tx := (rng + i * 9) % size
 		var ty := (rng + i * 21) % size
 		image.set_pixel(px + tx, py + ty, rock)
-	# Snow cap
 	if elevation > 0.78:
 		image.set_pixel(cx, py + 1, peak)
 		image.set_pixel(cx - 1, py + 2, peak)
@@ -126,7 +134,7 @@ static func _paint_mountain(image: Image, px: int, py: int, base: Color, elevati
 static func _paint_land_shadow(image: Image, px: int, py: int, size: int) -> void:
 	for tx in range(1, size):
 		var c := image.get_pixel(px + tx, py + size - 1)
-		image.set_pixel(px + tx, py + size - 1, c.darkened(0.12))
+		image.set_pixel(px + tx, py + size - 1, c.darkened(0.14))
 	for ty in range(1, size):
 		var c2 := image.get_pixel(px + size - 1, py + ty)
-		image.set_pixel(px + size - 1, py + ty, c2.darkened(0.10))
+		image.set_pixel(px + size - 1, py + ty, c2.darkened(0.12))

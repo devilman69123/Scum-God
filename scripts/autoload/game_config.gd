@@ -29,7 +29,7 @@ const WATER_SEARCH_RADIUS: int = 24
 const FULL_AI_RADIUS: float = 96.0
 const DRAW_CULL_MARGIN_TILES: float = 6.0
 const DRAW_TERRITORY_ARCS: bool = true
-const DRAW_NEED_BARS: bool = true
+const DRAW_NEED_BARS: bool = false
 
 # Needs
 const HUNGER_DEATH_THRESHOLD: float = 1.0
@@ -76,7 +76,7 @@ var max_sim_ticks_per_frame: int = MAX_SIM_TICKS_PER_FRAME
 var max_ai_ticks_per_frame: int = MAX_AI_TICKS_PER_FRAME
 var full_ai_radius: float = FULL_AI_RADIUS
 var draw_cull_margin_tiles: float = DRAW_CULL_MARGIN_TILES
-var use_globe_shader: bool = true
+var use_globe_shader: bool = false
 var draw_territory_arcs: bool = DRAW_TERRITORY_ARCS
 var draw_need_bars: bool = DRAW_NEED_BARS
 var is_mobile_profile: bool = false
@@ -101,8 +101,8 @@ func _apply_mobile_profile() -> void:
 	full_ai_radius = 64.0
 	draw_cull_margin_tiles = 4.0
 	use_globe_shader = false
-	draw_territory_arcs = false
-	draw_need_bars = true
+	draw_territory_arcs = true
+	draw_need_bars = false
 
 func get_chunk_count_x() -> int:
 	return ceili(float(WORLD_WIDTH) / CHUNK_SIZE)

@@ -56,14 +56,14 @@ static func get_safe_margin_insets(viewport: Viewport) -> Dictionary:
 static func get_default_camera_zoom(viewport_size: Vector2) -> float:
 	var aspect := viewport_size.x / maxf(viewport_size.y, 1.0)
 	if viewport_size.x < COMPACT_WIDTH:
-		return 1.5
-	if aspect < 0.65:
-		return 1.7
-	if aspect < 0.85:
 		return 2.0
+	if aspect < 0.65:
+		return 2.2
+	if aspect < 0.85:
+		return 2.5
 	if aspect > 1.5:
-		return 2.3
-	return 2.0
+		return 2.8
+	return 2.5
 
 static func get_bottom_bar_height(mode: LayoutMode) -> float:
 	return get_time_dock_height()
