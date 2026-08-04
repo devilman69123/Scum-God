@@ -71,6 +71,20 @@ func on_border_trespass(trespasser_village: int, owner_village: int, tick: int) 
 	_trespass_cooldowns[key] = tick
 	modify_relation(trespasser_village, owner_village, -float(config.get("trespass_grudge", 0.08)), "border trespass")
 
+func on_border_violation(trespasser_village: int, owner_village: int, tick: int) -> void:
+	var key := "%d>%d" % [trespasser_village, owner_village]
+	var cooldown: int = int(config.get("trespass_cooldown_ticks", 50))
+	if _trespass_cooldowns.has(key):
+		if tick - int(_trespass_cooldowns[key]) < cooldown:
+			return
+	_trespass_cooldowns[key] = tick
+	modify_relation(
+		trespasser_village,
+		owner_village,
+		-float(config.get("border_violation_grudge", 0.18)),
+		"border violation"
+	)
+
 func on_raid(attacker_village: int, defender_village: int, food_stolen: int) -> void:
 	var grudge: float = float(config.get("raid_grudge", 0.45))
 	modify_relation(defender_village, attacker_village, -grudge, "raid")

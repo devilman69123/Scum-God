@@ -10,7 +10,7 @@ var _scroll: ScrollContainer
 var _content: VBoxContainer
 var _summary_label: Label
 
-const TABS := ["Era", "Society", "Buildings", "Skills"]
+const TABS := ["Era", "Society", "Politics", "Buildings", "Skills"]
 
 func _on_era_advanced(village_id: int, _era_id: String) -> void:
 	if visible and village_id == _village_id:
@@ -138,8 +138,10 @@ func _refresh() -> void:
 			_build_autonomy_tab(village)
 			_build_society_tab(village)
 		2:
-			_build_buildings_tab(village)
+			_build_politics_tab(village)
 		3:
+			_build_buildings_tab(village)
+		4:
 			_build_skills_tab(village)
 
 func _get_village() -> VillageManager.Village:
@@ -302,6 +304,81 @@ func _build_society_tab(village: VillageManager.Village) -> void:
 			pri_val,
 			func(v, k = key): EditorAPI.set_village_priority(_village_id, k, v)
 		)
+
+func _build_politics_tab(village: VillageManager.Village) -> void:
+	var civ := get_node_or_null("/root/CivilizationManager")
+	var social := get_node_or_null("/root/SocialManager")
+	if civ == null:
+		_add_label("Civilization system unavailable.")
+		return
+
+	_add_section("Border Policy")
+	_add_label("Current: %s" % civ.get_border_policy_label(village))
+	_add_label(
+		"Closed borders turn away foreign villagers unless they are raiding or at war, reducing unintended tension."
+	)
+
+	var border_laws: Array = ["open_borders", "closed_borders"]
+	for law_id in border_laws:
+		var law_def: Dictionary = {}
+		for entry in civ.config.get("laws", []):
+			if entry.get("id", "") == law_id:
+				law_def = entry
+				break
+		var row := HBoxContainer.new()
+		_content.add_child(row)
+		var cb := CheckBox.new()
+		cb.text = law_def.get("name", law_id)
+		cb.set_block_signals(true)
+		cb.button_pressed = village.has_law(law_id)
+		cb.set_block_signals(false)
+		cb.toggled.connect(func(on: bool):
+			EditorAPI.set_village_law(_village_id, law_id, on)
+			_refresh()
+		)
+		row.add_child(cb)
+		if law_def.has("description"):
+			var detail := Label.new()
+			detail.text = str(law_def.get("description", ""))
+			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			detail.add_theme_color_override("font_color", WorldboxTheme.TEXT_CREAM)
+			_content.add_child(detail)
+
+	_add_section("Other Laws")
+	for entry in civ.config.get("laws", []):
+		var law_id: String = entry.get("id", "")
+		if law_id in border_laws:
+			continue
+		var row := HBoxContainer.new()
+		_content.add_child(row)
+		var cb := CheckBox.new()
+		cb.text = entry.get("name", law_id)
+		cb.set_block_signals(true)
+		cb.button_pressed = village.has_law(law_id)
+		cb.set_block_signals(false)
+		cb.toggled.connect(func(on: bool):
+			EditorAPI.set_village_law(_village_id, law_id, on)
+			_refresh()
+		)
+		row.add_child(cb)
+
+	if social and village_manager and village_manager.villages.size() > 1:
+		_add_section("Foreign Relations")
+		for other_id in village_manager.villages:
+			if other_id == village.id:
+				continue
+			var other: VillageManager.Village = village_manager.get_village(other_id)
+			if other == null:
+				continue
+			var relation: float = social.get_relation(village.id, other_id)
+			var stance: String = civ.get_diplomacy_stance(relation)
+			var access := "may enter" if civ.can_enter_territory(village.id, other, social) else "blocked"
+			var reverse := "may enter" if civ.can_enter_territory(other_id, village, social) else "blocked"
+			_add_label(
+				"%s: %s (%.2f) — they %s us, we %s them" % [
+					other.name, stance, relation, reverse, access
+				]
+			)
 
 func _build_buildings_tab(village: VillageManager.Village) -> void:
 	var civ := get_node_or_null("/root/CivilizationManager")

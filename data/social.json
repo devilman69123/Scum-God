@@ -1,6 +1,7 @@
 {
   "territory_radius_base": 24,
   "trespass_grudge": 0.08,
+  "border_violation_grudge": 0.18,
   "trespass_cooldown_ticks": 50,
   "raid_grudge": 0.45,
   "raid_cooldown_ticks": 300,

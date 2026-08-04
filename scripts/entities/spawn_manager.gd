@@ -425,6 +425,14 @@ func _check_border_trespass() -> void:
 			if village and village.contains_point(entity.position):
 				if civ and civ.ignores_trespass(village):
 					break
+				if civ and civ.has_closed_borders(village):
+					if civ.can_enter_territory(
+						entity.village_id, village, social, entity, _active_raids
+					):
+						break
+					if social:
+						social.on_border_violation(entity.village_id, vid, sim_tick_count)
+					break
 				if social:
 					social.on_border_trespass(entity.village_id, vid, sim_tick_count)
 				break
@@ -551,13 +559,34 @@ func _raid_casualty(attacker_id: int, defender_id: int) -> void:
 func _pick_wander_target(entity: SimEntity) -> Vector2:
 	for _attempt in 12:
 		var candidate := entity.position + Vector2(randf_range(-30, 30), randf_range(-30, 30))
-		if is_position_walkable(int(candidate.x), int(candidate.y)):
-			if _should_prefer_paths(entity):
-				var path_candidate := _find_nearby_path_tile(entity.position, 18)
-				if path_candidate != Vector2.INF and randf() < 0.65:
-					return path_candidate
-			return candidate
+		if not is_position_walkable(int(candidate.x), int(candidate.y)):
+			continue
+		if not _can_entity_enter_position(entity, candidate):
+			continue
+		if _should_prefer_paths(entity):
+			var path_candidate := _find_nearby_path_tile(entity.position, 18)
+			if path_candidate != Vector2.INF and randf() < 0.65 and _can_entity_enter_position(entity, path_candidate):
+				return path_candidate
+		return candidate
 	return entity.position
+
+func _can_entity_enter_position(entity: SimEntity, pos: Vector2) -> bool:
+	if village_manager == null:
+		return true
+	var civ := _civ()
+	if civ == null:
+		return true
+	var social := _social()
+	for vid in village_manager.villages:
+		if entity.village_id == vid:
+			continue
+		var village: VillageManager.Village = village_manager.get_village(vid)
+		if village and village.contains_point(pos):
+			if not civ.can_enter_territory(
+				entity.village_id, village, social, entity, _active_raids
+			):
+				return false
+	return true
 
 func _should_prefer_paths(entity: SimEntity) -> bool:
 	if entity.job == "trader" or entity.uses_cart:
@@ -605,6 +634,8 @@ func _move_toward(entity: SimEntity, target: Vector2, dt: float) -> void:
 		var wx := int(candidate.x)
 		var wy := int(candidate.y)
 		if not is_position_walkable(wx, wy):
+			continue
+		if not _can_entity_enter_position(entity, candidate):
 			continue
 		var toward := 1.0 - clampf(candidate.distance_to(target) / maxf(1.0, entity.position.distance_to(target)), 0.0, 1.0)
 		var tile: WorldTile = _get_tile(wx, wy)
@@ -1230,6 +1261,13 @@ func _do_travel_work(entity: SimEntity, dt: float) -> void:
 		entity.travel_target_village_id = -1
 		_do_patrol_work(entity, dt)
 		return
+	var social := _social()
+	if not civ.can_enter_territory(
+		entity.village_id, target_village, social, entity, _active_raids
+	):
+		entity.travel_target_village_id = -1
+		_do_patrol_work(entity, dt)
+		return
 	var route_target := _pick_route_target(entity.position, target_village.center)
 	_move_toward(entity, route_target, dt)
 	if entity.position.distance_to(target_village.center) > 10.0:
@@ -1444,11 +1482,15 @@ func _do_beggar_work(entity: SimEntity, dt: float) -> void:
 	if village_manager == null:
 		_ai_wander_only(entity, dt)
 		return
+	var civ := _civ()
+	var social := _social()
 	var nearest_center := Vector2.INF
 	var nearest_dist := INF
 	for vid in village_manager.villages:
 		var village: VillageManager.Village = village_manager.get_village(vid)
 		if village == null:
+			continue
+		if civ and not civ.can_enter_territory(entity.village_id, village, social, entity, _active_raids):
 			continue
 		var dist := entity.position.distance_to(village.center)
 		if dist < nearest_dist:
@@ -1462,6 +1504,8 @@ func _do_beggar_work(entity: SimEntity, dt: float) -> void:
 		for vid in village_manager.villages:
 			var village: VillageManager.Village = village_manager.get_village(vid)
 			if village == null:
+				continue
+			if civ and not civ.can_enter_territory(entity.village_id, village, social, entity, _active_raids):
 				continue
 			if entity.position.distance_to(village.center) > 10.0:
 				continue

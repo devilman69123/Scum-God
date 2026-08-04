@@ -537,6 +537,8 @@ func _find_trade_partner(village_id: int, village_manager: VillageManager, socia
 			compatible = true
 		if not compatible:
 			continue
+		if not can_enter_territory(village_id, other, social):
+			continue
 		var dist: float = village.center.distance_to(other.center)
 		if dist < best_dist:
 			best_dist = dist
@@ -636,6 +638,60 @@ func ignores_trespass(village: VillageManager.Village) -> bool:
 	if village == null:
 		return false
 	return village.has_law("open_borders")
+
+func has_closed_borders(village: VillageManager.Village) -> bool:
+	if village == null:
+		return false
+	return village.has_law("closed_borders")
+
+func get_border_policy(village: VillageManager.Village) -> String:
+	if village == null:
+		return "default"
+	if village.has_law("open_borders"):
+		return "open"
+	if village.has_law("closed_borders"):
+		return "closed"
+	return "default"
+
+func get_border_policy_label(village: VillageManager.Village) -> String:
+	match get_border_policy(village):
+		"open":
+			return "Open"
+		"closed":
+			return "Closed"
+		_:
+			return "Standard"
+
+func is_at_war_with(social: Node, visitor_village_id: int, owner_village_id: int) -> bool:
+	if social == null or visitor_village_id < 0 or owner_village_id < 0:
+		return false
+	if visitor_village_id == owner_village_id:
+		return false
+	return get_diplomacy_stance(social.get_relation(visitor_village_id, owner_village_id)) == "hostile"
+
+func can_enter_territory(
+	visitor_village_id: int,
+	owner: VillageManager.Village,
+	social: Node = null,
+	entity: SimEntity = null,
+	active_raids: Dictionary = {}
+) -> bool:
+	if owner == null:
+		return true
+	if visitor_village_id == owner.id:
+		return true
+	if ignores_trespass(owner):
+		return true
+	if not has_closed_borders(owner):
+		return true
+	if entity:
+		if entity.job in ["raider", "kidnapper"] and entity.raid_target_village_id == owner.id:
+			return true
+	if active_raids.get(visitor_village_id, -1) == owner.id:
+		return true
+	if is_at_war_with(social, visitor_village_id, owner.id):
+		return true
+	return false
 
 func get_farm_deposit_amount(village: VillageManager.Village) -> int:
 	var amount := GameConfig.FARM_STOCKPILE_YIELD

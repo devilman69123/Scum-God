@@ -76,6 +76,7 @@ func refresh() -> void:
 			for law_id in village.laws:
 				law_names.append(civ.get_law_name(law_id))
 			lines.append("  Laws: %s" % ", ".join(law_names))
+		lines.append("  Borders: %s" % civ.get_border_policy_label(village))
 		lines.append("")
 	if village_manager.villages.size() > 1:
 		lines.append("[b]Relations[/b]")

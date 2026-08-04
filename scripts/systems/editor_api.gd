@@ -187,6 +187,11 @@ func set_village_law(village_id: int, law_id: String, enabled: bool) -> void:
 		village.laws.append(law_id)
 	elif not enabled:
 		village.laws.erase(law_id)
+	if enabled:
+		if law_id == "closed_borders":
+			village.laws.erase("open_borders")
+		elif law_id == "open_borders":
+			village.laws.erase("closed_borders")
 
 func set_village_tech(village_id: int, tech_id: String, enabled: bool) -> void:
 	set_village_skill(village_id, tech_id, enabled)
