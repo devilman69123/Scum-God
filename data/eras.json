@@ -1,0 +1,69 @@
+{
+  "default_era": "stone_age",
+  "xp_per_tech_point": 1,
+  "xp_per_skill_unlock": 6,
+  "xp_per_building": 10,
+  "xp_per_member": 4,
+  "eras": [
+    {
+      "id": "stone_age",
+      "level": 0,
+      "name": "Stone Age",
+      "description": "Hunter-gatherers at the dawn of civilization.",
+      "xp_required": 0,
+      "unlock_skills": [
+        "foraging", "hunting", "farming", "crop_wheat", "raid_warfare"
+      ]
+    },
+    {
+      "id": "neolithic",
+      "level": 1,
+      "name": "Neolithic",
+      "description": "Permanent settlements and domesticated crops.",
+      "xp_required": 18,
+      "unlock_skills": [
+        "herding", "agriculture_1", "build_farms", "crop_carrot"
+      ]
+    },
+    {
+      "id": "bronze_age",
+      "level": 2,
+      "name": "Bronze Age",
+      "description": "Masonry, envoys, and stored surplus.",
+      "xp_required": 45,
+      "unlock_skills": [
+        "storage_1", "diplomacy_1", "build_granary", "crop_corn"
+      ]
+    },
+    {
+      "id": "iron_age",
+      "level": 3,
+      "name": "Iron Age",
+      "description": "Metalworking and long-distance trade.",
+      "xp_required": 85,
+      "unlock_skills": [
+        "smithing_1", "trade_1", "iron_weapons", "road_networks"
+      ]
+    },
+    {
+      "id": "classical",
+      "level": 4,
+      "name": "Classical Age",
+      "description": "Scholarship, maps, and organized states.",
+      "xp_required": 130,
+      "unlock_skills": [
+        "cartography", "universities", "civic_code"
+      ]
+    },
+    {
+      "id": "medieval",
+      "level": 5,
+      "name": "Medieval Age",
+      "description": "Fortified realms, guilds, and gunpowder.",
+      "xp_required": 190,
+      "unlock_skills": [
+        "feudalism", "guild_halls", "gunpowder"
+      ]
+    }
+  ]
+}

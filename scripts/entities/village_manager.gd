@@ -31,6 +31,8 @@ class Village:
 	var skills_researchable: Array = []
 	var tech_points: int = 0
 	var automatic: bool = true
+	var era_id: String = ""
+	var era_xp: int = 0
 
 	func has_skill(skill_id: String) -> bool:
 		return skill_id in skills_unlocked
@@ -69,6 +71,8 @@ class Village:
 			"tech_unlocked": skills_unlocked,
 			"tech_points": tech_points,
 			"automatic": automatic,
+			"era_id": era_id,
+			"era_xp": era_xp,
 		}
 
 	func from_dict(data: Dictionary) -> void:
@@ -94,6 +98,8 @@ class Village:
 		skills_researchable = data.get("skills_researchable", [])
 		tech_points = data.get("tech_points", 0)
 		automatic = data.get("automatic", true)
+		era_id = data.get("era_id", "")
+		era_xp = data.get("era_xp", 0)
 
 	func contains_point(pos: Vector2) -> bool:
 		return pos.distance_to(center) <= territory_radius
@@ -107,6 +113,9 @@ func _social() -> Node:
 func _civ() -> Node:
 	return get_node_or_null("/root/CivilizationManager")
 
+func _config() -> Node:
+	return get_node_or_null("/root/GameConfig")
+
 func create_village(center: Vector2, founder_name: String = "") -> Village:
 	var village := Village.new()
 	village.id = next_village_id
@@ -114,7 +123,8 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 	village.name = founder_name + "'s Village" if founder_name != "" else "Village %d" % village.id
 	village.center = center
 	village.color = VILLAGE_COLORS[village.id % VILLAGE_COLORS.size()]
-	village.stockpile["wood"] = GameConfig.STARTER_WOOD
+	var config := _config()
+	village.stockpile["wood"] = config.STARTER_WOOD if config else 4
 	var social := _social()
 	if social:
 		village.territory_radius = float(social.config.get("territory_radius_base", 24))
@@ -125,6 +135,9 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 	var society := get_node_or_null("/root/SocietyManager")
 	if society and society.has_method("init_village"):
 		society.init_village(village)
+	var era := get_node_or_null("/root/EraManager")
+	if era and era.has_method("init_village"):
+		era.init_village(village)
 	if spawn_manager and spawn_manager.has_method("spawn_village_hq"):
 		var hq_pos := _find_hq_site(center)
 		if hq_pos != Vector2.INF:
@@ -270,6 +283,9 @@ func add_member(village_id: int, entity_id: int) -> void:
 		return
 	if entity_id not in villages[village_id].member_ids:
 		villages[village_id].member_ids.append(entity_id)
+		var era := get_node_or_null("/root/EraManager")
+		if era and era.has_method("award_member_xp"):
+			era.award_member_xp(villages[village_id])
 	if spawn_manager and spawn_manager.get_entities().has(entity_id):
 		var entity: SimEntity = spawn_manager.get_entities()[entity_id]
 		if entity.village_id < 0:
@@ -289,7 +305,8 @@ func get_resource_capacity(village_id: int, resource: String) -> int:
 		return 0
 	if resource != "food":
 		return 99999
-	var cap: int = GameConfig.BASE_FOOD_STORAGE
+	var config := _config()
+	var cap: int = config.BASE_FOOD_STORAGE if config else 10
 	var civ := _civ()
 	if civ:
 		var village: Village = get_village(village_id)
@@ -369,12 +386,15 @@ func clear_raiders(village_id: int) -> void:
 func is_village_automatic(village: Village) -> bool:
 	if village == null:
 		return false
-	if GameConfig.world_automatic:
+	var config := _config()
+	if config and config.world_automatic:
 		return true
 	return village.automatic
 
 func set_world_automatic(enabled: bool) -> void:
-	GameConfig.world_automatic = enabled
+	var config := _config()
+	if config:
+		config.world_automatic = enabled
 	var bus := get_node_or_null("/root/EventBus")
 	if bus and bus.has_signal("world_automatic_changed"):
 		bus.world_automatic_changed.emit(enabled)
@@ -394,13 +414,15 @@ func serialize() -> Dictionary:
 	return {
 		"next_village_id": next_village_id,
 		"villages": village_list,
-		"world_automatic": GameConfig.world_automatic,
+		"world_automatic": _config().world_automatic if _config() else false,
 	}
 
 func deserialize(data: Dictionary) -> void:
 	villages.clear()
 	next_village_id = data.get("next_village_id", 0)
-	GameConfig.world_automatic = data.get("world_automatic", false)
+	var config := _config()
+	if config:
+		config.world_automatic = data.get("world_automatic", false)
 	for entry in data.get("villages", []):
 		var village := Village.new()
 		village.from_dict(entry)
@@ -417,4 +439,7 @@ func deserialize(data: Dictionary) -> void:
 		var society := get_node_or_null("/root/SocietyManager")
 		if society and society.has_method("init_village") and village.society_type == "":
 			society.init_village(village)
+		var era := get_node_or_null("/root/EraManager")
+		if era and era.has_method("init_village") and village.era_id == "":
+			era.init_village(village)
 		villages[village.id] = village

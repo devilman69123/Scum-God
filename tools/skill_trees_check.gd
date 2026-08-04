@@ -37,8 +37,14 @@ func _initialize() -> void:
 	if civ.knows_crop(village, "corn"):
 		errors.append("Corn knowledge should be absent after erase")
 
+	var era = root.get_node_or_null("EraManager")
+	if era == null:
+		errors.append("EraManager missing for era-gated crop test")
+	elif era.has_method("set_village_era"):
+		era.set_village_era(village, "bronze_age")
+
 	if not civ.can_research(village, "crop_corn"):
-		errors.append("Corn should be researchable once wheat is known")
+		errors.append("Corn should be researchable once wheat is known and Bronze Age is reached")
 
 	civ.unlock_skill(village, "crop_corn", false)
 	if not civ.knows_crop(village, "corn"):

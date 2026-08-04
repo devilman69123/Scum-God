@@ -278,9 +278,28 @@ func _build_village_tab() -> void:
 	_add_field_row("Wood", int(village.stockpile.get("wood", 0)), func(v): EditorAPI.set_village_field(_village_id, "wood", v), 0, 9999)
 	_add_field_row("Faith", village.faith, func(v): EditorAPI.set_village_field(_village_id, "faith", v), 0, 1, 0.01)
 	_add_field_row("Tech Pts", village.tech_points, func(v): EditorAPI.set_village_field(_village_id, "tech_points", v), 0, 9999)
+	_add_field_row("Era XP", village.era_xp, func(v): EditorAPI.set_village_era_xp(_village_id, int(v)), 0, 9999)
 	_add_field_row("Territory", village.territory_radius, func(v): EditorAPI.set_village_field(_village_id, "territory_radius", v), 8, 120)
 	_add_text_field_row("Mood", village.mood, func(v): EditorAPI.set_village_field(_village_id, "mood", v))
 	_add_field_row("Leader ID", village.leader_id, func(v): EditorAPI.set_village_field(_village_id, "leader_id", v), -1, 9999)
+
+	var era := get_node_or_null("/root/EraManager")
+	if era:
+		_add_section("Era")
+		var era_pick := OptionButton.new()
+		for i in era.get_eras().size():
+			var entry: Dictionary = era.get_eras()[i]
+			var era_id: String = entry.get("id", "")
+			era_pick.add_item(entry.get("name", era_id), i)
+			era_pick.set_item_metadata(i, era_id)
+			if era_id == village.era_id:
+				era_pick.select(i)
+		era_pick.item_selected.connect(func(idx: int):
+			EditorAPI.set_village_era(_village_id, str(era_pick.get_item_metadata(idx)))
+			_refresh()
+		)
+		_content.add_child(era_pick)
+		_add_label(era.summarize_era(village))
 
 	var auto_row := HBoxContainer.new()
 	_content.add_child(auto_row)

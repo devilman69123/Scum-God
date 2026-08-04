@@ -121,6 +121,12 @@ func init_village(village: VillageManager.Village, village_manager: VillageManag
 				village.skills_unlocked.append(skill_id)
 	if village.skills_researchable.is_empty():
 		village.skills_researchable = (skill_trees.get("default_researchable", []) as Array).duplicate()
+	var era := get_node_or_null("/root/EraManager")
+	if era and era.has_method("init_village"):
+		era.init_village(village)
+
+func get_era_manager() -> Node:
+	return get_node_or_null("/root/EraManager")
 
 func get_trees() -> Array:
 	return skill_trees.get("trees", [])
@@ -172,6 +178,10 @@ func can_research(village: VillageManager.Village, skill_id: String) -> bool:
 		return false
 	if not prerequisites_met(village, skill_id):
 		return false
+	var era := get_era_manager()
+	if era and era.has_method("skill_available_in_era"):
+		if not era.skill_available_in_era(get_skill_def(skill_id), village):
+			return false
 	var cost: int = int(get_skill_def(skill_id).get("cost", 0))
 	return village.tech_points >= cost
 
@@ -225,6 +235,9 @@ func unlock_skill(village: VillageManager.Village, skill_id: String, spend_point
 	var chronicle := get_node_or_null("/root/ChronicleManager")
 	if chronicle:
 		chronicle.log_tech_unlocked(village.name, def.get("name", skill_id))
+	var era := get_era_manager()
+	if era and era.has_method("award_skill_xp"):
+		era.award_skill_xp(village)
 	return true
 
 func _apply_religion_to_neighbors(village: VillageManager.Village, village_manager: VillageManager) -> void:
@@ -279,7 +292,7 @@ func _tick_tech(village_manager: VillageManager) -> void:
 		var food: int = int(village.stockpile.get("food", 0))
 		var food_need: int = 8
 		var surplus: int = maxi(0, food - food_need)
-		village.tech_points += members * per_member + surplus * per_food
+		var gained: int = members * per_member + surplus * per_food
 		var society := get_node_or_null("/root/SocietyManager")
 		if society:
 			var researchers := 0
@@ -292,9 +305,14 @@ func _tick_tech(village_manager: VillageManager) -> void:
 					if entity.job == "researcher":
 						researchers += 1
 			if researchers > 0:
-				village.tech_points += int(round(
+				gained += int(round(
 					researchers * society.get_research_multiplier(village) * 2.0
 				))
+		gained += get_research_bonus(village)
+		village.tech_points += gained
+		var era := get_era_manager()
+		if era and era.has_method("award_tech_xp") and gained > 0:
+			era.award_tech_xp(village, gained)
 		_try_research(village, village_manager)
 
 func _is_village_automatic(village: VillageManager.Village, village_manager: VillageManager) -> bool:
@@ -501,6 +519,9 @@ func get_diplomacy_stance(relation: float) -> String:
 
 func get_farm_yield_bonus(village: VillageManager.Village) -> int:
 	return _sum_effect_int(village, "farm_yield_bonus")
+
+func get_research_bonus(village: VillageManager.Village) -> int:
+	return _sum_effect_int(village, "research_bonus")
 
 func get_food_storage_bonus(village: VillageManager.Village) -> int:
 	return _sum_effect_int(village, "food_storage_bonus")

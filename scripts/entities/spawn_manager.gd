@@ -132,6 +132,11 @@ func _sim_tick(dt: float) -> void:
 				entity.completed = true
 				entity.build_progress = entity.build_time
 				EventBus.building_completed.emit(entity.building_type, int(entity.position.x), int(entity.position.y))
+				if village_manager and entity.village_id >= 0:
+					var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+					var era := get_node_or_null("/root/EraManager")
+					if village and era and era.has_method("award_building_xp"):
+						era.award_building_xp(village)
 				var chronicle := get_node_or_null("/root/ChronicleManager")
 				if chronicle:
 					chronicle.log_building_completed(entity.building_type, entity.position)

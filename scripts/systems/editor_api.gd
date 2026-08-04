@@ -247,6 +247,23 @@ func set_world_automatic(enabled: bool) -> void:
 	else:
 		GameConfig.world_automatic = enabled
 
+func set_village_era(village_id: int, era_id: String) -> void:
+	var village := get_village(village_id)
+	if village == null:
+		return
+	var era := get_node_or_null("/root/EraManager")
+	if era:
+		era.set_village_era(village, era_id)
+
+func set_village_era_xp(village_id: int, xp: int) -> void:
+	var village := get_village(village_id)
+	if village == null:
+		return
+	village.era_xp = maxi(0, xp)
+	var era := get_node_or_null("/root/EraManager")
+	if era and era.has_method("sync_era_progress"):
+		era.sync_era_progress(village)
+
 func create_village_at(center: Vector2, name: String = "") -> int:
 	var vm := _villages()
 	if vm == null:

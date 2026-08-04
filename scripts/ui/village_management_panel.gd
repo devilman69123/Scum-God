@@ -10,7 +10,11 @@ var _scroll: ScrollContainer
 var _content: VBoxContainer
 var _summary_label: Label
 
-const TABS := ["Society", "Skills"]
+const TABS := ["Era", "Society", "Skills"]
+
+func _on_era_advanced(village_id: int, _era_id: String) -> void:
+	if visible and village_id == _village_id:
+		_refresh()
 
 func _is_village_automatic(village: VillageManager.Village) -> bool:
 	if village_manager and village_manager.has_method("is_village_automatic"):
@@ -27,6 +31,7 @@ func _ready() -> void:
 		bus.tech_unlocked.connect(_on_skill_changed)
 		bus.village_automatic_changed.connect(_on_autonomy_changed)
 		bus.world_automatic_changed.connect(_on_world_automatic_changed)
+		bus.era_advanced.connect(_on_era_advanced)
 		bus.game_loaded.connect(_on_game_loaded)
 
 func setup(vm: Node) -> void:
@@ -122,12 +127,17 @@ func _refresh() -> void:
 		village.tech_points,
 		mode_text,
 	]
+	var era := get_node_or_null("/root/EraManager")
+	if era:
+		_summary_label.text += "\n%s" % era.summarize_era(village)
 
 	match _active_tab:
 		0:
+			_build_era_tab(village)
+		1:
 			_build_autonomy_tab(village)
 			_build_society_tab(village)
-		1:
+		2:
 			_build_skills_tab(village)
 
 func _get_village() -> VillageManager.Village:
@@ -153,6 +163,44 @@ func _on_autonomy_changed(village_id: int, _enabled: bool) -> void:
 func _on_world_automatic_changed(_enabled: bool) -> void:
 	if visible:
 		_refresh()
+
+func _build_era_tab(village: VillageManager.Village) -> void:
+	var era := get_node_or_null("/root/EraManager")
+	if era == null:
+		_add_label("Era system unavailable.")
+		return
+	var def: Dictionary = era.get_era_def(village.era_id)
+	_add_section("Current Era")
+	_add_label("%s" % era.get_era_name(village.era_id))
+	if def.has("description"):
+		_add_label(str(def.get("description", "")))
+	_add_label("Era XP: %d" % village.era_xp)
+	var next: Dictionary = era.get_next_era(village)
+	if next.is_empty():
+		_add_label("This village has reached the final era.")
+	else:
+		var progress: float = era.get_era_progress(village)
+		_add_label("Progress to %s: %.0f%%" % [next.get("name", "next era"), progress * 100.0])
+		var bar := ProgressBar.new()
+		bar.min_value = 0.0
+		bar.max_value = 1.0
+		bar.value = progress
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_content.add_child(bar)
+		_add_label("Unlocks at next era:")
+		for skill_id in next.get("unlock_skills", []):
+			var civ := get_node_or_null("/root/CivilizationManager")
+			var skill_name: String = str(skill_id)
+			if civ:
+				skill_name = civ.get_skill_name(str(skill_id))
+			_add_label("  • %s" % skill_name)
+	_add_section("Era Timeline")
+	for entry in era.get_eras():
+		var era_id: String = entry.get("id", "")
+		var level: int = int(entry.get("level", 0))
+		var current_level: int = era.get_village_era_level(village)
+		var marker := "✓" if level <= current_level else "○"
+		_add_label("%s %s" % [marker, entry.get("name", era_id)])
 
 func _build_autonomy_tab(village: VillageManager.Village) -> void:
 	_add_section("Autonomy")
@@ -266,9 +314,14 @@ func _build_skill_row(village: VillageManager.Village, civ: Node, skill_entry: D
 		row.add_child(done)
 		return
 
+	var era := get_node_or_null("/root/EraManager")
 	if village_auto:
 		var pending := Label.new()
-		if civ.can_research(village, sid):
+		if village.has_skill(sid):
+			pass
+		elif era and not era.skill_available_in_era(skill_entry, village):
+			pending.text = "Era"
+		elif civ.can_research(village, sid):
 			pending.text = "Queued"
 		elif not civ.prerequisites_met(village, sid):
 			pending.text = "Locked"
@@ -278,7 +331,10 @@ func _build_skill_row(village: VillageManager.Village, civ: Node, skill_entry: D
 		return
 
 	var research_btn := Button.new()
-	if civ.can_research(village, sid):
+	if era and not era.skill_available_in_era(skill_entry, village):
+		research_btn.text = "Need era"
+		research_btn.disabled = true
+	elif civ.can_research(village, sid):
 		research_btn.text = "Research"
 		research_btn.pressed.connect(_on_research_pressed.bind(sid))
 	elif not civ.prerequisites_met(village, sid):

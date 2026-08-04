@@ -57,6 +57,9 @@ func refresh() -> void:
 		elif not village.automatic:
 			auto_label = "Manual"
 		lines.append("  Mode: %s" % auto_label)
+		var era := get_node_or_null("/root/EraManager")
+		if era:
+			lines.append("  Era: %s" % era.summarize_era(village))
 		lines.append("  Skills: %d pts, %d unlocked" % [village.tech_points, village.skills_unlocked.size()])
 		if village.skills_unlocked.size() > 0:
 			var by_tree: Dictionary = {}
