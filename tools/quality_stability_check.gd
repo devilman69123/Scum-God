@@ -28,18 +28,19 @@ func _initialize() -> void:
 		"civilization": {},
 	}
 	var migrated: Dictionary = save_mgr.migrate_save(legacy.duplicate(true))
+	var save_version: String = GameConfig.SAVE_VERSION
 	if not migrated.has("dynasties"):
 		errors.append("Migration missing dynasties")
 	if not migrated.has("disasters"):
 		errors.append("Migration missing disasters")
 	if not migrated["entities"].has("active_raids"):
 		errors.append("Migration missing active_raids")
-	if migrated.get("version", "") != "0.6.0":
-		errors.append("Migration did not bump version")
+	if migrated.get("version", "") != save_version:
+		errors.append("Migration did not bump version to %s" % save_version)
 
 	# Atomic write roundtrip.
 	var tmp_path := "user://saves/quality_test.json"
-	var payload := {"version": "0.6.0", "marker": 42}
+	var payload := {"version": save_version, "marker": 42}
 	if not save_mgr.write_json_file(tmp_path, payload):
 		errors.append("write_json_file failed")
 	var loaded: Dictionary = save_mgr.read_json_file(tmp_path)

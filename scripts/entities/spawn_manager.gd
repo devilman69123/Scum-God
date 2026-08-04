@@ -927,10 +927,10 @@ func _do_fish_work(entity: SimEntity, dt: float) -> void:
 		return
 	if village_manager == null or entity.village_id < 0:
 		return
-	var added: int = village_manager.deposit(entity.village_id, "food", _fish_yield(entity, "fisher", _is_fishing_at_dock(entity, spot)))
-	if added > 0:
-		_mark_fish_cooldown(entity.id)
-		_award_job_xp(entity, "fisher")
+	var yield_amt: int = _fish_yield(entity, "fisher", _is_fishing_at_dock(entity, spot))
+	village_manager.deposit(entity.village_id, "food", yield_amt)
+	_mark_fish_cooldown(entity.id)
+	_award_job_xp(entity, "fisher")
 
 func _find_nearest_shelter(entity: SimEntity) -> int:
 	return _spatial_grid.query_nearest_id(

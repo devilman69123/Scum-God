@@ -364,8 +364,7 @@ func add_member(village_id: int, entity_id: int) -> void:
 			era.award_member_xp(villages[village_id])
 	if spawn_manager and spawn_manager.get_entities().has(entity_id):
 		var entity: SimEntity = spawn_manager.get_entities()[entity_id]
-		if entity.village_id < 0:
-			entity.village_id = village_id
+		entity.village_id = village_id
 		var dynasty_mgr := _dynasty()
 		if dynasty_mgr and entity.is_human():
 			dynasty_mgr.assign_human(entity, self)

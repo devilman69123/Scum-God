@@ -12,7 +12,7 @@ func _build_ui() -> void:
 	add_child(bg)
 
 	var logo := TextureRect.new()
-	var logo_tex: Texture2D = load("res://assets/branding/logo.png")
+	var logo_tex: Texture2D = _load_logo_texture()
 	if logo_tex:
 		logo.texture = logo_tex
 	logo.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
@@ -44,3 +44,15 @@ func _on_settings() -> void:
 
 func _on_quit() -> void:
 	get_tree().quit()
+
+func _load_logo_texture() -> Texture2D:
+	if ResourceLoader.exists("res://assets/branding/logo.png"):
+		var tex: Variant = ResourceLoader.load("res://assets/branding/logo.png")
+		if tex is Texture2D:
+			return tex
+	var path: String = ProjectSettings.globalize_path("res://assets/branding/logo.png")
+	if FileAccess.file_exists(path):
+		var image := Image.load_from_file(path)
+		if image:
+			return ImageTexture.create_from_image(image)
+	return null
