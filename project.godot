@@ -67,4 +67,6 @@ camera_right={
 
 renderer/rendering_method="mobile"
 textures/canvas_textures/default_texture_filter=0
+anti_aliasing/quality/msaa_2d=0
+2d/snap/snap_2d_transforms_to_pixel=true
 environment/defaults/default_clear_color=Color(0.047, 0.039, 0.078, 1)

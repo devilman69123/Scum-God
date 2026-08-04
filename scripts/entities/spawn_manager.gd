@@ -1,11 +1,14 @@
 extends Node2D
 
+const SpatialGridScript = preload("res://scripts/world/spatial_grid.gd")
+
 var entities: Dictionary = {}
 var next_id: int = 0
 var spawn_defs: Dictionary = {}
 var building_defs: Dictionary = {}
 var world_manager: Node2D
 var village_manager: Node
+var game_camera: Camera2D
 var ai_timer: float = 0.0
 var sim_timer: float = 0.0
 var sim_tick_count: int = 0
@@ -17,6 +20,9 @@ var cleanup_timer: float = 0.0
 var _founding_tick_accum: int = 0
 var _village_ai_accum: int = 0
 var _active_raids: Dictionary = {}
+var _spatial_grid = SpatialGridScript.new()
+var _human_count: int = 0
+var _needs_redraw: bool = true
 
 func _ready() -> void:
 	_load_spawn_tables()
@@ -24,9 +30,10 @@ func _ready() -> void:
 	EventBus.sim_paused.connect(_on_sim_paused)
 	EventBus.sim_speed_changed.connect(_on_sim_speed_changed)
 
-func setup(wm: Node2D, vm: Node = null) -> void:
+func setup(wm: Node2D, vm: Node = null, camera: Camera2D = null) -> void:
 	world_manager = wm
 	village_manager = vm
+	game_camera = camera
 	if village_manager and village_manager.has_method("set_spawn_manager"):
 		village_manager.set_spawn_manager(self)
 
@@ -75,29 +82,39 @@ func _load_buildings() -> void:
 
 func _process(delta: float) -> void:
 	if paused or sim_speed <= 0.0:
-		queue_redraw()
+		if _needs_redraw:
+			queue_redraw()
+			_needs_redraw = false
 		return
 
 	var scaled_delta := delta * sim_speed
 
 	sim_timer += scaled_delta
-	var sim_interval := 1.0 / GameConfig.SIM_TICK_RATE
-	while sim_timer >= sim_interval:
+	var sim_interval := 1.0 / GameConfig.sim_tick_rate
+	var sim_ticks := 0
+	while sim_timer >= sim_interval and sim_ticks < GameConfig.max_sim_ticks_per_frame:
 		sim_timer -= sim_interval
 		_sim_tick(sim_interval)
+		sim_ticks += 1
+		_needs_redraw = true
 
 	ai_timer += scaled_delta
-	var ai_interval := 1.0 / GameConfig.AI_TICK_RATE
-	while ai_timer >= ai_interval:
+	var ai_interval := 1.0 / GameConfig.ai_tick_rate
+	var ai_ticks := 0
+	while ai_timer >= ai_interval and ai_ticks < GameConfig.max_ai_ticks_per_frame:
 		ai_timer -= ai_interval
 		_ai_tick(ai_interval)
+		ai_ticks += 1
+		_needs_redraw = true
 
 	cleanup_timer += scaled_delta
 	if cleanup_timer >= GameConfig.DEAD_CLEANUP_INTERVAL:
 		cleanup_timer = 0.0
 		_cleanup_dead_entities()
 
-	queue_redraw()
+	if _needs_redraw:
+		queue_redraw()
+		_needs_redraw = false
 
 func _sim_tick(dt: float) -> void:
 	sim_tick_count += 1
@@ -146,15 +163,36 @@ func _disasters() -> Node:
 	return get_node_or_null("/root/DisasterManager")
 
 func _ai_tick(dt: float) -> void:
-	var ids: Array = entities.keys()
-	for id in ids:
-		if not entities.has(id):
-			continue
+	var cam_center := _get_camera_center_tiles()
+	var full_cap := GameConfig.full_ai_cap
+	var full_radius_sq := GameConfig.full_ai_radius * GameConfig.full_ai_radius
+	var candidates: Array = []
+	for id in entities:
 		var entity: SimEntity = entities[id]
 		if not entity.alive or not entity.is_mobile():
 			continue
-		_ai_decide(entity, dt)
+		var dist_sq := entity.position.distance_squared_to(cam_center)
+		candidates.append({"id": id, "dist_sq": dist_sq})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["dist_sq"]) < float(b["dist_sq"])
+	)
+
+	var full_count := 0
+	for entry in candidates:
+		var entity: SimEntity = entities[entry["id"]]
+		var use_full_ai := full_count < full_cap and float(entry["dist_sq"]) <= full_radius_sq
+		if use_full_ai:
+			_ai_decide(entity, dt)
+			full_count += 1
+		else:
+			_ai_wander_only(entity, dt)
 	_check_border_trespass()
+
+func _ai_wander_only(entity: SimEntity, dt: float) -> void:
+	if not entity.has_target or entity.position.distance_to(entity.target_position) < 2.0:
+		entity.target_position = _pick_wander_target(entity)
+		entity.has_target = true
+	_move_toward(entity, entity.target_position, dt)
 
 func _update_needs(entity: SimEntity, dt: float) -> void:
 	entity.hunger = minf(entity.hunger + entity.hunger_rate * dt, 1.0)
@@ -392,7 +430,10 @@ func _move_toward(entity: SimEntity, target: Vector2, dt: float) -> void:
 	var wx := int(new_pos.x)
 	var wy := int(new_pos.y)
 	if is_position_walkable(wx, wy):
-		entity.position = new_pos
+		if new_pos != entity.position:
+			entity.position = new_pos
+			_spatial_grid.update_position(entity.id, entity.position)
+			_needs_redraw = true
 
 func is_position_walkable(wx: int, wy: int) -> bool:
 	if world_manager == null:
@@ -402,18 +443,7 @@ func is_position_walkable(wx: int, wy: int) -> bool:
 	return not _has_blocking_entity_at(wx, wy)
 
 func _has_blocking_entity_at(wx: int, wy: int) -> bool:
-	for id in entities:
-		var other: SimEntity = entities[id]
-		if not other.alive and not other.is_building():
-			continue
-		if other.entity_type == SimEntity.EntityType.TREE:
-			if int(other.position.x) == wx and int(other.position.y) == wy:
-				return true
-		if other.is_building():
-			var half := _building_half_tiles(other.size)
-			if absi(int(other.position.x) - wx) <= half and absi(int(other.position.y) - wy) <= half:
-				return true
-	return false
+	return _spatial_grid.has_blocking_at(wx, wy, entities)
 
 func _building_half_tiles(size: float) -> int:
 	return int(size / GameConfig.TILE_SIZE / 2) + 1
@@ -428,10 +458,10 @@ func _footprint_tiles_blocked(pos: Vector2, building_size: float, ignore_id: int
 			var wy := cy + dy
 			if world_manager and not world_manager.is_walkable(wx, wy):
 				return true
-			for id in entities:
-				if id == ignore_id:
+			for entity_id in _spatial_grid.query_near(pos, float(half + 2)):
+				if entity_id == ignore_id:
 					continue
-				var other: SimEntity = entities[id]
+				var other: SimEntity = entities[entity_id]
 				if other.entity_type == SimEntity.EntityType.TREE:
 					if int(other.position.x) == wx and int(other.position.y) == wy:
 						return true
@@ -445,37 +475,27 @@ func can_place_building(pos: Vector2, building_size: float) -> bool:
 	return not _footprint_tiles_blocked(pos, building_size)
 
 func _find_nearest_food(entity: SimEntity) -> int:
-	var best_id := -1
-	var best_dist := INF
-	for id in entities:
-		var other: SimEntity = entities[id]
-		if not other.is_consumable():
-			continue
-		var dist := entity.position.distance_to(other.position)
-		if dist < best_dist:
-			best_dist = dist
-			best_id = id
-	return best_id
+	return _spatial_grid.query_nearest_id(
+		entity.position,
+		entities,
+		80.0,
+		func(other: SimEntity) -> bool: return other.is_consumable()
+	)
 
 func _find_nearest_tree(entity: SimEntity) -> int:
-	var best_id := -1
-	var best_dist := INF
-	for id in entities:
-		var other: SimEntity = entities[id]
-		if other.entity_type != SimEntity.EntityType.TREE:
-			continue
-		var dist := entity.position.distance_to(other.position)
-		if dist < best_dist:
-			best_dist = dist
-			best_id = id
-	return best_id
+	return _spatial_grid.query_nearest_id(
+		entity.position,
+		entities,
+		80.0,
+		func(other: SimEntity) -> bool: return other.entity_type == SimEntity.EntityType.TREE
+	)
 
 func _find_nearest_water(entity: SimEntity) -> Vector2:
 	if world_manager == null:
 		return Vector2.INF
 	var best := Vector2.INF
 	var best_dist := INF
-	var search_radius := 40
+	var search_radius := GameConfig.water_search_radius
 	var ex := int(entity.position.x)
 	var ey := int(entity.position.y)
 	for dy in range(-search_radius, search_radius + 1):
@@ -495,19 +515,18 @@ func _find_nearest_water(entity: SimEntity) -> Vector2:
 	return best
 
 func _find_nearest_shelter(entity: SimEntity) -> int:
-	var best_id := -1
-	var best_dist := INF
-	for id in entities:
-		var other: SimEntity = entities[id]
-		if not other.is_building() or other.building_type != "hut" or not other.completed:
-			continue
-		if other.occupants.size() >= other.shelter_capacity:
-			continue
-		var dist := entity.position.distance_to(other.position)
-		if dist < best_dist:
-			best_dist = dist
-			best_id = id
-	return best_id
+	return _spatial_grid.query_nearest_id(
+		entity.position,
+		entities,
+		80.0,
+		func(other: SimEntity) -> bool:
+			return (
+				other.is_building()
+				and other.building_type == "hut"
+				and other.completed
+				and other.occupants.size() < other.shelter_capacity
+			)
+	)
 
 func _do_farm_work(entity: SimEntity, dt: float) -> void:
 	var target_farm: SimEntity = _find_nearest_farm(entity)
@@ -515,7 +534,7 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 		return
 	_move_toward(entity, target_farm.position, dt)
 	if entity.position.distance_to(target_farm.position) < 8.0:
-		var cooldown_ticks: int = int(GameConfig.FARM_COOLDOWN * GameConfig.SIM_TICK_RATE)
+		var cooldown_ticks: int = int(GameConfig.FARM_COOLDOWN * GameConfig.sim_tick_rate)
 		var last_tick: int = farm_cooldowns.get(target_farm.id, -cooldown_ticks)
 		if sim_tick_count - last_tick >= cooldown_ticks:
 			if village_manager and target_farm.village_id >= 0:
@@ -534,22 +553,24 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 					farm_cooldowns[target_farm.id] = sim_tick_count
 
 func _find_nearest_farm(entity: SimEntity) -> SimEntity:
-	var best: SimEntity = null
-	var best_dist := INF
-	for id in entities:
-		var building: SimEntity = entities[id]
-		if not building.is_building() or building.building_type != "farm":
-			continue
-		if building.village_id != entity.village_id or not building.completed:
-			continue
-		var dist := entity.position.distance_to(building.position)
-		if dist < best_dist:
-			best_dist = dist
-			best = building
-	return best
+	var farm_id := _spatial_grid.query_nearest_id(
+		entity.position,
+		entities,
+		120.0,
+		func(building: SimEntity) -> bool:
+			return (
+				building.is_building()
+				and building.building_type == "farm"
+				and building.village_id == entity.village_id
+				and building.completed
+			)
+	)
+	if farm_id < 0:
+		return null
+	return entities[farm_id]
 
 func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
-	if entities.size() >= GameConfig.MAX_ENTITIES:
+	if entities.size() >= GameConfig.entity_cap:
 		return null
 	if not spawn_defs.has(type_name):
 		return null
@@ -585,6 +606,10 @@ func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 	entity.hydration = def.get("hydration", 0.0)
 
 	entities[entity.id] = entity
+	_spatial_grid.insert(entity.id, entity.position)
+	if entity.is_human():
+		_human_count += 1
+	_needs_redraw = true
 	EventBus.entity_spawned.emit(entity.id)
 
 	if entity.is_human():
@@ -623,6 +648,8 @@ func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> 
 	entity.completed = false
 	entity.build_progress = 0.0
 	entities[entity.id] = entity
+	_spatial_grid.insert(entity.id, entity.position)
+	_needs_redraw = true
 	var wx := int(pos.x)
 	var wy := int(pos.y)
 	EventBus.building_placed.emit(building_id, wx, wy)
@@ -636,6 +663,8 @@ func remove_entity(id: int) -> void:
 	if not entities.has(id):
 		return
 	var entity: SimEntity = entities[id]
+	if entity.is_human() and entity.alive:
+		_human_count = maxi(0, _human_count - 1)
 	if entity.is_building():
 		for occupant_id in entity.occupants:
 			if entities.has(occupant_id):
@@ -646,6 +675,11 @@ func remove_entity(id: int) -> void:
 
 func _kill_entity(entity: SimEntity, cause: String) -> void:
 	entity.alive = false
+	if not entity.is_building():
+		_spatial_grid.remove(entity.id)
+	if entity.is_human():
+		_human_count = maxi(0, _human_count - 1)
+	_needs_redraw = true
 	if entity.home_building_id >= 0 and entities.has(entity.home_building_id):
 		var home: SimEntity = entities[entity.home_building_id]
 		home.occupants.erase(entity.id)
@@ -670,41 +704,45 @@ func _cleanup_dead_entities() -> void:
 		if not entity.alive and not entity.is_building():
 			to_remove.append(id)
 	for id in to_remove:
-		entities.erase(id)
+		_remove_entity(id)
 
 func _remove_entity(id: int) -> void:
 	if entities.has(id):
+		_spatial_grid.remove(id)
 		entities.erase(id)
+		_needs_redraw = true
 
 func get_entity_at(pos: Vector2, radius: float = 8.0) -> SimEntity:
-	var best: SimEntity = null
-	var best_dist := radius
-	for id in entities:
-		var entity: SimEntity = entities[id]
-		if not entity.alive and not entity.is_building():
-			continue
-		var dist := entity.position.distance_to(pos)
-		if dist < best_dist:
-			best_dist = dist
-			best = entity
-	return best
+	var best_id := _spatial_grid.query_nearest_id(
+		pos,
+		entities,
+		radius,
+		func(entity: SimEntity) -> bool: return entity.alive or entity.is_building()
+	)
+	if best_id < 0:
+		return null
+	return entities[best_id]
 
 func get_human_count() -> int:
-	var count := 0
+	return _human_count
+
+func _recount_humans() -> void:
+	_human_count = 0
 	for id in entities:
-		if entities[id].is_human() and entities[id].alive:
-			count += 1
-	return count
+		var entity: SimEntity = entities[id]
+		if entity.is_human() and entity.alive:
+			_human_count += 1
 
 func get_entities() -> Dictionary:
 	return entities
 
 func set_paused(p: bool) -> void:
 	paused = p
+	_needs_redraw = true
 
 func set_sim_speed_index(index: int) -> void:
-	sim_speed_index = clampi(index, 0, GameConfig.SIM_SPEEDS.size() - 1)
-	sim_speed = GameConfig.SIM_SPEEDS[sim_speed_index]
+	sim_speed_index = clampi(index, 0, GameConfig.sim_speeds.size() - 1)
+	sim_speed = GameConfig.sim_speeds[sim_speed_index]
 	EventBus.sim_speed_changed.emit(sim_speed)
 
 func _on_sim_paused(p: bool) -> void:
@@ -714,22 +752,44 @@ func _on_sim_speed_changed(speed: float) -> void:
 	sim_speed = speed
 
 func _draw() -> void:
-	if village_manager:
+	var visible := _get_visible_tile_rect()
+	if GameConfig.draw_territory_arcs and village_manager:
 		for vid in village_manager.villages:
 			var village: VillageManager.Village = village_manager.get_village(vid)
 			if village == null:
 				continue
+			if not visible.has_point(village.center):
+				continue
 			var center_px := village.center * GameConfig.TILE_SIZE + Vector2(GameConfig.TILE_SIZE / 2.0, GameConfig.TILE_SIZE / 2.0)
 			var radius_px: float = village.territory_radius * GameConfig.TILE_SIZE
-			draw_arc(center_px, radius_px, 0, TAU, 64, Color(village.color, 0.35), 2.0)
+			draw_arc(center_px, radius_px, 0, TAU, 48, Color(village.color, 0.35), 2.0)
 	for id in entities:
 		var entity: SimEntity = entities[id]
 		if not entity.alive and not entity.is_building():
 			continue
+		if not visible.has_point(entity.position):
+			continue
 		var draw_pos := entity.position * GameConfig.TILE_SIZE + Vector2(GameConfig.TILE_SIZE / 2.0, GameConfig.TILE_SIZE / 2.0)
 		EntityArt.draw_entity(self, entity, draw_pos)
-		if entity.is_human() and entity.alive:
+		if GameConfig.draw_need_bars and entity.is_human() and entity.alive:
 			EntityArt.draw_need_bars(self, draw_pos, entity)
+
+func _get_camera_center_tiles() -> Vector2:
+	if game_camera == null:
+		return Vector2(GameConfig.WORLD_WIDTH / 2.0, GameConfig.WORLD_HEIGHT / 2.0)
+	return game_camera.get_screen_center_position() / GameConfig.TILE_SIZE
+
+func _get_visible_tile_rect() -> Rect2:
+	if game_camera == null:
+		return Rect2(-GameConfig.draw_cull_margin_tiles, -GameConfig.draw_cull_margin_tiles,
+			GameConfig.WORLD_WIDTH + GameConfig.draw_cull_margin_tiles * 2.0,
+			GameConfig.WORLD_HEIGHT + GameConfig.draw_cull_margin_tiles * 2.0)
+	var vp_size := get_viewport().get_visible_rect().size
+	var zoom := game_camera.zoom.x
+	var half := (vp_size / zoom) / (2.0 * GameConfig.TILE_SIZE)
+	var center := _get_camera_center_tiles()
+	var margin := GameConfig.draw_cull_margin_tiles
+	return Rect2(center - half - Vector2(margin, margin), half * 2.0 + Vector2(margin * 2.0, margin * 2.0))
 
 func serialize() -> Dictionary:
 	var entity_list: Array = []
@@ -746,6 +806,8 @@ func serialize() -> Dictionary:
 func deserialize(data: Dictionary) -> void:
 	entities.clear()
 	farm_cooldowns.clear()
+	_spatial_grid.clear()
+	_human_count = 0
 	next_id = data.get("next_id", 0)
 	sim_tick_count = data.get("sim_tick_count", 0)
 	var raw_cooldowns: Dictionary = data.get("farm_cooldowns", {})
@@ -759,7 +821,10 @@ func deserialize(data: Dictionary) -> void:
 		var entity := SimEntity.new()
 		entity.from_dict(entry)
 		entities[entity.id] = entity
+		_spatial_grid.insert(entity.id, entity.position)
 		next_id = maxi(next_id, entity.id + 1)
+	_recount_humans()
+	_needs_redraw = true
 	_restore_active_raids(data.get("active_raids", {}))
 
 func _restore_active_raids(saved: Dictionary) -> void:

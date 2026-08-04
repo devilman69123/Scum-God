@@ -7,6 +7,7 @@ var texture: ImageTexture
 var sprite: Sprite2D
 var _image: Image
 var _globe_shader: Shader = preload("res://shaders/globe_curvature.gdshader")
+var _pending_upload: bool = false
 
 func setup(c: ChunkData, registry: BiomeRegistry) -> void:
 	chunk = c
@@ -31,7 +32,14 @@ func _ready() -> void:
 	)
 	_update_texture()
 
+func _process(_delta: float) -> void:
+	if _pending_upload:
+		_flush_texture()
+
 func _ensure_shader_material() -> void:
+	if not GameConfig.use_globe_shader:
+		sprite.material = null
+		return
 	if sprite.material != null:
 		return
 	var material := ShaderMaterial.new()
@@ -45,11 +53,15 @@ func _update_texture() -> void:
 	for ly in GameConfig.CHUNK_SIZE:
 		for lx in GameConfig.CHUNK_SIZE:
 			_paint_tile(lx, ly)
-	texture.set_image(_image)
-	sprite.texture = texture
+	_flush_texture()
 	_ensure_shader_material()
 	if sprite.material is ShaderMaterial:
 		(sprite.material as ShaderMaterial).set_shader_parameter("world_pixel_y", position.y)
+
+func _flush_texture() -> void:
+	texture.set_image(_image)
+	sprite.texture = texture
+	_pending_upload = false
 	chunk.dirty = false
 
 func _paint_tile(local_x: int, local_y: int) -> void:
@@ -68,5 +80,4 @@ func refresh_tile(local_x: int, local_y: int) -> void:
 	if _image == null:
 		return
 	_paint_tile(local_x, local_y)
-	texture.set_image(_image)
-	chunk.dirty = false
+	_pending_upload = true

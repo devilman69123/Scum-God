@@ -10,7 +10,7 @@ const TILE_SIZE: int = 8
 const SEA_LEVEL: float = 0.42
 const LATITUDE: float = 0.5
 
-# Simulation rates
+# Simulation rates (desktop defaults)
 const SIM_TICK_RATE: float = 10.0
 const AI_TICK_RATE: float = 5.0
 
@@ -18,9 +18,18 @@ const AI_TICK_RATE: float = 5.0
 const DEFAULT_BRUSH_RADIUS: float = 8.0
 const DEFAULT_BRUSH_STRENGTH: float = 0.1
 
-# Entity limits
+# Entity limits (desktop defaults)
 const MAX_ENTITIES: int = 2000
 const MAX_FULL_AI: int = 500
+
+# Performance tuning
+const MAX_SIM_TICKS_PER_FRAME: int = 3
+const MAX_AI_TICKS_PER_FRAME: int = 2
+const WATER_SEARCH_RADIUS: int = 24
+const FULL_AI_RADIUS: float = 96.0
+const DRAW_CULL_MARGIN_TILES: float = 6.0
+const DRAW_TERRITORY_ARCS: bool = true
+const DRAW_NEED_BARS: bool = true
 
 # Needs
 const HUNGER_DEATH_THRESHOLD: float = 1.0
@@ -54,6 +63,46 @@ const TOUCH_LONG_PRESS: float = 0.5
 
 # Sim speed multipliers
 const SIM_SPEEDS: Array = [0.0, 1.0, 3.0, 10.0]
+const SIM_SPEEDS_MOBILE: Array = [0.0, 1.0, 3.0, 5.0]
+
+# Runtime profile (overridden on mobile in _ready)
+var entity_cap: int = MAX_ENTITIES
+var full_ai_cap: int = MAX_FULL_AI
+var sim_tick_rate: float = SIM_TICK_RATE
+var ai_tick_rate: float = AI_TICK_RATE
+var sim_speeds: Array = SIM_SPEEDS
+var water_search_radius: int = WATER_SEARCH_RADIUS
+var max_sim_ticks_per_frame: int = MAX_SIM_TICKS_PER_FRAME
+var max_ai_ticks_per_frame: int = MAX_AI_TICKS_PER_FRAME
+var full_ai_radius: float = FULL_AI_RADIUS
+var draw_cull_margin_tiles: float = DRAW_CULL_MARGIN_TILES
+var use_globe_shader: bool = true
+var draw_territory_arcs: bool = DRAW_TERRITORY_ARCS
+var draw_need_bars: bool = DRAW_NEED_BARS
+var is_mobile_profile: bool = false
+
+func _ready() -> void:
+	if _detect_mobile():
+		_apply_mobile_profile()
+
+func _detect_mobile() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("Android") or OS.has_feature("iOS")
+
+func _apply_mobile_profile() -> void:
+	is_mobile_profile = true
+	entity_cap = 1000
+	full_ai_cap = 200
+	sim_tick_rate = 8.0
+	ai_tick_rate = 4.0
+	sim_speeds = SIM_SPEEDS_MOBILE
+	water_search_radius = 18
+	max_sim_ticks_per_frame = 2
+	max_ai_ticks_per_frame = 2
+	full_ai_radius = 64.0
+	draw_cull_margin_tiles = 4.0
+	use_globe_shader = false
+	draw_territory_arcs = false
+	draw_need_bars = true
 
 func get_chunk_count_x() -> int:
 	return ceili(float(WORLD_WIDTH) / CHUNK_SIZE)

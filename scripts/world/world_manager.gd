@@ -5,6 +5,7 @@ var world_data: WorldData
 var world_generator: WorldGenerator
 var chunk_renderers: Dictionary = {}
 var world_seed: int = 0
+var _visibility_timer: float = 0.0
 
 func _ready() -> void:
 	biome_registry = BiomeRegistry.new()
@@ -12,6 +13,30 @@ func _ready() -> void:
 	world_data = WorldData.new(biome_registry)
 	world_generator = WorldGenerator.new()
 	EventBus.chunk_dirty.connect(_on_chunk_dirty)
+	set_process(true)
+
+func _process(delta: float) -> void:
+	_visibility_timer += delta
+	var interval := 0.12 if GameConfig.is_mobile_profile else 0.05
+	if _visibility_timer >= interval:
+		_visibility_timer = 0.0
+		_update_chunk_visibility()
+
+func _update_chunk_visibility() -> void:
+	var camera := get_viewport().get_camera_2d()
+	if camera == null:
+		return
+	var vp_size := get_viewport().get_visible_rect().size
+	var zoom := camera.zoom.x
+	var half_px := vp_size / (2.0 * zoom)
+	var center := camera.get_screen_center_position()
+	var chunk_px := float(GameConfig.CHUNK_SIZE * GameConfig.TILE_SIZE)
+	var margin := chunk_px
+	var visible := Rect2(center - half_px - Vector2(margin, margin), half_px * 2.0 + Vector2(margin * 2.0, margin * 2.0))
+	for key in chunk_renderers:
+		var renderer: ChunkRenderer = chunk_renderers[key]
+		var chunk_rect := Rect2(renderer.position, Vector2(chunk_px, chunk_px))
+		renderer.visible = visible.intersects(chunk_rect)
 
 func generate_world(seed_value: int = 0) -> void:
 	world_seed = seed_value

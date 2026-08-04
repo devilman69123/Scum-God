@@ -15,7 +15,7 @@ var startup_seed: int = -1
 func _ready() -> void:
 	# Connect and set up managers BEFORE generate_world emits world_generated
 	EventBus.world_generated.connect(_on_world_generated)
-	spawn_manager.setup(world_manager, village_manager)
+	spawn_manager.setup(world_manager, village_manager, game_camera)
 	god_tool_manager.setup(world_manager, spawn_manager, village_manager, game_camera)
 	hud.setup(god_tool_manager, spawn_manager, world_manager, game_camera, village_manager)
 	SaveManager.set_main(self)

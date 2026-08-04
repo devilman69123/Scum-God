@@ -204,7 +204,18 @@ func _setup_time_buttons() -> void:
 	speed_btn.texture_normal = ToolIcons.get_ui_icon("speed")
 	speed_btn.custom_minimum_size = Vector2(_icon_btn_size, _icon_btn_size)
 	WorldboxTheme.style_icon_button(speed_btn)
-	speed_label.text = SPEED_LABELS[current_speed_index]
+	speed_label.text = _speed_label_for_index(current_speed_index)
+
+func _speed_label_for_index(index: int) -> String:
+	var speeds: Array = GameConfig.sim_speeds
+	if index <= 0 or index >= speeds.size():
+		return "⏸"
+	var speed: float = float(speeds[index])
+	if speed <= 0.0:
+		return "⏸"
+	if is_equal_approx(speed, floor(speed)):
+		return "%d×" % int(speed)
+	return "%.1f×" % speed
 
 func _setup_power_button(tool_index: int) -> TextureButton:
 	var btn := TextureButton.new()
@@ -393,7 +404,7 @@ func _on_pause_pressed() -> void:
 			_set_paused(false)
 
 func _on_speed_cycle_pressed() -> void:
-	var next := (current_speed_index + 1) % SPEED_LABELS.size()
+	var next := (current_speed_index + 1) % GameConfig.sim_speeds.size()
 	_set_speed_index(next)
 
 func _set_speed_index(index: int) -> void:
@@ -404,7 +415,7 @@ func _set_speed_index(index: int) -> void:
 		_set_paused(true)
 	else:
 		_set_paused(false)
-	speed_label.text = SPEED_LABELS[index]
+	speed_label.text = _speed_label_for_index(index)
 	pause_btn.texture_normal = ToolIcons.get_ui_icon("play" if index == 0 or (spawn_manager and spawn_manager.paused) else "pause")
 
 func _set_paused(paused: bool) -> void:
@@ -418,13 +429,13 @@ func _on_sim_paused(paused: bool) -> void:
 	if paused:
 		speed_label.text = "⏸"
 	elif spawn_manager:
-		speed_label.text = SPEED_LABELS[spawn_manager.sim_speed_index]
+		speed_label.text = _speed_label_for_index(spawn_manager.sim_speed_index)
 
 func _on_speed_changed(_speed: float) -> void:
 	if spawn_manager:
 		current_speed_index = spawn_manager.sim_speed_index
 		if not spawn_manager.paused:
-			speed_label.text = SPEED_LABELS[current_speed_index]
+			speed_label.text = _speed_label_for_index(current_speed_index)
 
 func _on_radial_tool_selected(index: int) -> void:
 	if god_tool_manager:

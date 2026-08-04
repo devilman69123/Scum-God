@@ -3,6 +3,43 @@ extends RefCounted
 
 # WorldBox-inspired pixel entity sprites.
 
+static var _human_pixels_a: Array
+static var _human_pixels_b: Array
+static var _animal_pixels: Array
+static var _caches_ready: bool = false
+
+static func _ensure_caches() -> void:
+	if _caches_ready:
+		return
+	var body := Color("#f0d8b0")
+	var outline := Color("#2a1a10")
+	var shirt_a := Color("#4a8fd4")
+	var shirt_b := Color("#c44a4a")
+	_human_pixels_a = [
+		[0, outline, body, outline, 0],
+		[outline, body, body, body, outline],
+		[outline, shirt_a, shirt_a, shirt_a, outline],
+		[0, outline, body, outline, 0],
+		[outline, 0, 0, 0, outline],
+	]
+	_human_pixels_b = [
+		[0, outline, body, outline, 0],
+		[outline, body, body, body, outline],
+		[outline, shirt_b, shirt_b, shirt_b, outline],
+		[0, outline, body, outline, 0],
+		[outline, 0, 0, 0, outline],
+	]
+	var fur := Color("#8b5a2b")
+	var belly := Color("#c48a50")
+	var animal_outline := Color("#3a2010")
+	_animal_pixels = [
+		[0, animal_outline, fur, animal_outline, 0],
+		[animal_outline, fur, fur, fur, animal_outline],
+		[animal_outline, fur, belly, fur, animal_outline],
+		[0, animal_outline, animal_outline, animal_outline, 0],
+	]
+	_caches_ready = true
+
 static func draw_entity(canvas: CanvasItem, entity: SimEntity, draw_pos: Vector2) -> void:
 	if entity.is_building():
 		_draw_building(canvas, entity, draw_pos)
@@ -21,36 +58,18 @@ static func draw_entity(canvas: CanvasItem, entity: SimEntity, draw_pos: Vector2
 		_:
 			canvas.draw_circle(draw_pos, 2, entity.color)
 
-static func _draw_human(canvas: CanvasItem, entity: SimEntity, pos: Vector2) -> void:
-	var body := Color("#f0d8b0")
-	var outline := Color("#2a1a10")
-	var shirt := Color("#4a8fd4") if entity.id % 2 == 0 else Color("#c44a4a")
-	# 5x5 pixel person with outline
-	var pixels: Array = [
-		[0, outline, body, outline, 0],
-		[outline, body, body, body, outline],
-		[outline, shirt, shirt, shirt, outline],
-		[0, outline, body, outline, 0],
-		[outline, 0, 0, 0, outline],
-	]
-	_draw_pixel_sprite(canvas, pos, pixels, 1.2)
+static func _draw_human(_canvas: CanvasItem, entity: SimEntity, pos: Vector2) -> void:
+	_ensure_caches()
+	var pixels: Array = _human_pixels_a if entity.id % 2 == 0 else _human_pixels_b
+	_draw_pixel_sprite(_canvas, pos, pixels, 1.2)
 
-static func _draw_animal(canvas: CanvasItem, entity: SimEntity, pos: Vector2) -> void:
-	var fur := Color("#8b5a2b")
-	var belly := Color("#c48a50")
-	var outline := Color("#3a2010")
-	var pixels: Array = [
-		[0, outline, fur, outline, 0],
-		[outline, fur, fur, fur, outline],
-		[outline, fur, belly, fur, outline],
-		[0, outline, outline, outline, 0],
-	]
-	_draw_pixel_sprite(canvas, pos, pixels, 1.0)
+static func _draw_animal(_canvas: CanvasItem, _entity: SimEntity, pos: Vector2) -> void:
+	_ensure_caches()
+	_draw_pixel_sprite(_canvas, pos, _animal_pixels, 1.0)
 
 static func _draw_food(canvas: CanvasItem, pos: Vector2) -> void:
 	canvas.draw_circle(pos, 2.5, Color("#cc2222"))
 	canvas.draw_circle(pos + Vector2(-0.5, -0.5), 1.0, Color("#e84040"))
-	# Stem
 	canvas.draw_rect(Rect2(pos.x - 0.5, pos.y - 4, 1, 2), Color("#3a7a28"))
 
 static func _draw_tree(canvas: CanvasItem, pos: Vector2, seed: int) -> void:
@@ -73,7 +92,6 @@ static func _draw_building(canvas: CanvasItem, entity: SimEntity, pos: Vector2) 
 	var h := 8.0
 	match entity.building_type:
 		"hut":
-			# House with triangle roof
 			var pts := PackedVector2Array([
 				pos + Vector2(-w / 2, 0),
 				pos + Vector2(0, -h * 0.8),
