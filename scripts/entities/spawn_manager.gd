@@ -190,11 +190,25 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 				entity.hunger = maxf(entity.hunger - 0.4, 0.0)
 				_remove_entity(food_id)
 			return
-		# Try village stockpile if no loose food
+		# Try village stockpile if no loose food and near the village
 		if entity.village_id >= 0 and village_manager:
-			var withdrawn: int = village_manager.withdraw(entity.village_id, "food", 1)
-			if withdrawn > 0:
-				entity.hunger = maxf(entity.hunger - 0.4, 0.0)
+			var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+			if village and entity.position.distance_to(village.center) < village.territory_radius:
+				var withdrawn: int = village_manager.withdraw(entity.village_id, "food", 1)
+				if withdrawn > 0:
+					entity.hunger = maxf(entity.hunger - 0.4, 0.0)
+					return
+
+	if entity.village_id >= 0 and village_manager and entity.hunger < 0.6:
+		var home_village: VillageManager.Village = village_manager.get_village(entity.village_id)
+		if home_village and int(home_village.stockpile.get("wood", 0)) < 8:
+			var tree_id := _find_nearest_tree(entity)
+			if tree_id >= 0:
+				var tree: SimEntity = entities[tree_id]
+				_move_toward(entity, tree.position, dt)
+				if entity.position.distance_to(tree.position) < 4.0:
+					village_manager.deposit(entity.village_id, "wood", GameConfig.TREE_WOOD_YIELD)
+					_remove_entity(tree_id)
 				return
 
 	if entity.warmth < 0.3:
@@ -311,6 +325,7 @@ func _start_raid(attacker_id: int, defender_id: int) -> void:
 func _try_resolve_raid(attacker_id: int, defender_id: int) -> void:
 	if _active_raids.get(attacker_id, -1) != defender_id:
 		return
+	_active_raids.erase(attacker_id)
 	if village_manager == null:
 		return
 	var social := _social()
@@ -334,7 +349,6 @@ func _try_resolve_raid(attacker_id: int, defender_id: int) -> void:
 		attacker.raid_cooldown_until_tick = sim_tick_count + cooldown
 		attacker.mood = "peaceful"
 	village_manager.clear_raiders(attacker_id)
-	_active_raids.erase(attacker_id)
 
 func _raid_casualty(attacker_id: int, defender_id: int) -> void:
 	var pool: Array = []
@@ -429,6 +443,19 @@ func _find_nearest_food(entity: SimEntity) -> int:
 			best_id = id
 	return best_id
 
+func _find_nearest_tree(entity: SimEntity) -> int:
+	var best_id := -1
+	var best_dist := INF
+	for id in entities:
+		var other: SimEntity = entities[id]
+		if other.entity_type != SimEntity.EntityType.TREE:
+			continue
+		var dist := entity.position.distance_to(other.position)
+		if dist < best_dist:
+			best_dist = dist
+			best_id = id
+	return best_id
+
 func _find_nearest_water(entity: SimEntity) -> Vector2:
 	if world_manager == null:
 		return Vector2.INF
@@ -469,32 +496,43 @@ func _find_nearest_shelter(entity: SimEntity) -> int:
 	return best_id
 
 func _do_farm_work(entity: SimEntity, dt: float) -> void:
+	var target_farm: SimEntity = _find_nearest_farm(entity)
+	if target_farm == null:
+		return
+	_move_toward(entity, target_farm.position, dt)
+	if entity.position.distance_to(target_farm.position) < 8.0:
+		var cooldown_ticks: int = int(GameConfig.FARM_COOLDOWN * GameConfig.SIM_TICK_RATE)
+		var last_tick: int = farm_cooldowns.get(target_farm.id, -cooldown_ticks)
+		if sim_tick_count - last_tick >= cooldown_ticks:
+			if village_manager and target_farm.village_id >= 0:
+				var village: VillageManager.Village = village_manager.get_village(target_farm.village_id)
+				var yield_amt: int = GameConfig.FARM_STOCKPILE_YIELD
+				var civ := _civ()
+				if civ and village:
+					yield_amt = civ.get_farm_deposit_amount(village)
+				var disasters := _disasters()
+				if disasters and disasters.has_method("get_farm_yield_multiplier"):
+					yield_amt = maxi(1, int(round(yield_amt * disasters.get_farm_yield_multiplier(target_farm.village_id))))
+				var added: int = village_manager.deposit(
+					target_farm.village_id, "food", yield_amt
+				)
+				if added > 0:
+					farm_cooldowns[target_farm.id] = sim_tick_count
+
+func _find_nearest_farm(entity: SimEntity) -> SimEntity:
+	var best: SimEntity = null
+	var best_dist := INF
 	for id in entities:
 		var building: SimEntity = entities[id]
 		if not building.is_building() or building.building_type != "farm":
 			continue
 		if building.village_id != entity.village_id or not building.completed:
 			continue
-		_move_toward(entity, building.position, dt)
-		if entity.position.distance_to(building.position) < 8.0:
-			var cooldown_ticks: int = int(GameConfig.FARM_COOLDOWN * GameConfig.SIM_TICK_RATE)
-			var last_tick: int = farm_cooldowns.get(building.id, -cooldown_ticks)
-			if sim_tick_count - last_tick >= cooldown_ticks:
-				if village_manager and building.village_id >= 0:
-					var village: VillageManager.Village = village_manager.get_village(building.village_id)
-					var yield_amt: int = GameConfig.FARM_STOCKPILE_YIELD
-					var civ := _civ()
-					if civ and village:
-						yield_amt = civ.get_farm_deposit_amount(village)
-					var disasters := _disasters()
-					if disasters and disasters.has_method("get_farm_yield_multiplier"):
-						yield_amt = maxi(1, int(round(yield_amt * disasters.get_farm_yield_multiplier())))
-					var added: int = village_manager.deposit(
-						building.village_id, "food", yield_amt
-					)
-					if added > 0:
-						farm_cooldowns[building.id] = sim_tick_count
-		return
+		var dist := entity.position.distance_to(building.position)
+		if dist < best_dist:
+			best_dist = dist
+			best = building
+	return best
 
 func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 	if entities.size() >= GameConfig.MAX_ENTITIES:
@@ -688,6 +726,7 @@ func serialize() -> Dictionary:
 		"entities": entity_list,
 		"sim_tick_count": sim_tick_count,
 		"farm_cooldowns": farm_cooldowns,
+		"active_raids": _active_raids.duplicate(),
 	}
 
 func deserialize(data: Dictionary) -> void:
@@ -707,3 +746,16 @@ func deserialize(data: Dictionary) -> void:
 		entity.from_dict(entry)
 		entities[entity.id] = entity
 		next_id = maxi(next_id, entity.id + 1)
+	_restore_active_raids(data.get("active_raids", {}))
+
+func _restore_active_raids(saved: Dictionary) -> void:
+	_active_raids.clear()
+	if saved is Dictionary and not saved.is_empty():
+		for key in saved:
+			_active_raids[int(key)] = int(saved[key])
+		return
+	# Rebuild from raider jobs when loading older saves.
+	for id in entities:
+		var entity: SimEntity = entities[id]
+		if entity.job == "raider" and entity.village_id >= 0 and entity.raid_target_village_id >= 0:
+			_active_raids[entity.village_id] = entity.raid_target_village_id

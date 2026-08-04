@@ -35,12 +35,15 @@ func tick(village_manager: VillageManager, spawn_manager: Node2D, sim_tick: int)
 		return
 	_try_trigger_random(village_manager, spawn_manager, sim_tick)
 
-func get_farm_yield_multiplier() -> float:
+func get_farm_yield_multiplier(village_id: int = -1) -> float:
 	var mult := 1.0
 	for disaster in active_disasters:
-		if disaster.get("id", "") == "drought":
-			var effects: Dictionary = disaster.get("effects", {})
-			mult = minf(mult, float(effects.get("farm_yield_multiplier", 1.0)))
+		if disaster.get("id", "") != "drought":
+			continue
+		if village_id >= 0 and int(disaster.get("village_id", -1)) != village_id:
+			continue
+		var effects: Dictionary = disaster.get("effects", {})
+		mult = minf(mult, float(effects.get("farm_yield_multiplier", 1.0)))
 	return mult
 
 func _tick_active(village_manager: VillageManager, spawn_manager: Node2D, sim_tick: int) -> void:
@@ -104,7 +107,7 @@ func _trigger_disaster(def: Dictionary, village_manager: VillageManager, spawn_m
 		"wildfire":
 			_destroy_random_building(village, spawn_manager, float(effects.get("building_destroy_chance", 0.35)))
 		"blight":
-			_destroy_trees_near(village.center, int(effects.get("tree_destroy_count", 4)), spawn_manager)
+			_destroy_trees_near(village.center, int(effects.get("tree_destroy_count", 4)), spawn_manager, village_manager, village_id)
 	var chronicle := get_node_or_null("/root/ChronicleManager")
 	if chronicle:
 		chronicle.log_disaster(def.get("name", disaster_id), village.name)

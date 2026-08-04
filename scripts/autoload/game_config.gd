@@ -41,6 +41,10 @@ const FARM_COOLDOWN: float = 8.0
 const FARM_STOCKPILE_YIELD: int = 1
 const BASE_FOOD_STORAGE: int = 10
 
+# Resources
+const TREE_WOOD_YIELD: int = 2
+const STARTER_WOOD: int = 4
+
 # Cleanup
 const DEAD_CLEANUP_INTERVAL: float = 30.0
 

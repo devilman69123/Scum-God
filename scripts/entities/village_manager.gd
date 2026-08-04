@@ -93,6 +93,7 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 	village.name = founder_name + "'s Village" if founder_name != "" else "Village %d" % village.id
 	village.center = center
 	village.color = VILLAGE_COLORS[village.id % VILLAGE_COLORS.size()]
+	village.stockpile["wood"] = GameConfig.STARTER_WOOD
 	var social := _social()
 	if social:
 		village.territory_radius = float(social.config.get("territory_radius_base", 24))
@@ -131,6 +132,7 @@ func pick_leader(village_id: int) -> int:
 			best_score = score
 			best_id = member_id
 	if best_id < 0:
+		village.leader_id = -1
 		return -1
 	var old_leader: int = village.leader_id
 	village.leader_id = best_id
@@ -205,7 +207,7 @@ func check_emergent_founding() -> void:
 		pick_leader(village.id)
 		return
 
-func get_nearest_village_id(pos: Vector2) -> int:
+func get_nearest_village_id(pos: Vector2, max_distance: float = INF) -> int:
 	var best_id := -1
 	var best_dist := INF
 	for id in villages:
@@ -214,6 +216,8 @@ func get_nearest_village_id(pos: Vector2) -> int:
 		if dist < best_dist:
 			best_dist = dist
 			best_id = id
+	if best_dist > max_distance:
+		return -1
 	return best_id
 
 func add_member(village_id: int, entity_id: int) -> void:

@@ -37,19 +37,16 @@ func _load_config() -> void:
 			config[key] = json.data[key]
 
 func init_village(village: VillageManager.Village, village_manager: VillageManager) -> void:
-	if village.religion_id != "":
-		return
-	var religions: Array = config.get("religions", [])
-	if religions.is_empty():
-		village.religion_id = "unknown"
-	else:
-		var pick: Dictionary = religions[village.id % religions.size()]
-		village.religion_id = pick.get("id", "unknown")
-	village.laws = (config.get("default_laws", []) as Array).duplicate()
-	village.faith = 0.35
-	village.tech_points = 0
-	village.tech_unlocked = []
-	_apply_religion_to_neighbors(village, village_manager)
+	if village.religion_id == "":
+		var religions: Array = config.get("religions", [])
+		if religions.is_empty():
+			village.religion_id = "unknown"
+		else:
+			var pick: Dictionary = religions[village.id % religions.size()]
+			village.religion_id = pick.get("id", "unknown")
+		_apply_religion_to_neighbors(village, village_manager)
+	if village.laws.is_empty():
+		village.laws = (config.get("default_laws", []) as Array).duplicate()
 
 func _apply_religion_to_neighbors(village: VillageManager.Village, village_manager: VillageManager) -> void:
 	var social := get_node_or_null("/root/SocialManager")

@@ -29,7 +29,7 @@ func assign_human(entity: SimEntity, village_manager: VillageManager) -> void:
 	if entity.dynasty_id >= 0:
 		return
 	var majority_id := _majority_dynasty_in_village(entity.village_id, village_manager)
-	if majority_id >= 0 and randf() < 0.65:
+	if majority_id >= 0:
 		entity.dynasty_id = majority_id
 	else:
 		entity.dynasty_id = create_dynasty(entity.village_id, entity.display_name)
