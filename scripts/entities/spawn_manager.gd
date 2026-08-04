@@ -267,6 +267,9 @@ func _get_tile_temperature(entity: SimEntity) -> float:
 	return clampf(tile.temperature + season_mod, 0.0, 1.0)
 
 func _ai_decide(entity: SimEntity, dt: float) -> void:
+	if not entity.is_human():
+		_ai_animal_decide(entity, dt)
+		return
 	if entity.thirst > 0.5:
 		var water := _find_nearest_water(entity)
 		if water != Vector2.INF:
@@ -416,6 +419,105 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 		entity.target_position = _pick_wander_target(entity)
 		entity.has_target = true
 	_move_toward(entity, entity.target_position, dt)
+
+func _ai_animal_decide(entity: SimEntity, dt: float) -> void:
+	if entity.is_boat() or entity.is_cart():
+		_ai_wander_only(entity, dt)
+		return
+	if entity.is_horse():
+		_ai_horse_wander(entity, dt)
+		return
+	if entity.is_dog():
+		_ai_dog_behavior(entity, dt)
+		return
+	if entity.thirst > 0.5:
+		var water := _find_nearest_water(entity)
+		if water != Vector2.INF:
+			_move_toward(entity, water, dt)
+			if entity.position.distance_to(water) < 3.0:
+				entity.thirst = maxf(entity.thirst - 0.5, 0.0)
+			return
+	if entity.hunger > 0.4:
+		var food_id := _find_nearest_food(entity)
+		if food_id >= 0:
+			var food: SimEntity = entities[food_id]
+			_move_toward(entity, food.position, dt)
+			if entity.position.distance_to(food.position) < 4.0:
+				entity.hunger = maxf(entity.hunger - 0.4, 0.0)
+				_remove_entity(food_id)
+			return
+	_ai_wander_only(entity, dt)
+
+func _ai_horse_wander(entity: SimEntity, dt: float) -> void:
+	if entity.village_id >= 0:
+		var ranch := _find_nearest_completed_building(entity.village_id, "horse_ranch", entity.position)
+		if ranch == null:
+			ranch = _find_nearest_completed_building(entity.village_id, "stables", entity.position)
+		if ranch and entity.position.distance_to(ranch.position) > 20.0:
+			_move_toward(entity, ranch.position, dt)
+			return
+	_ai_wander_only(entity, dt)
+
+func _ai_dog_behavior(entity: SimEntity, dt: float) -> void:
+	if entity.village_id >= 0:
+		var intruder := _find_territory_intruder_for_dog(entity)
+		if intruder != null:
+			_move_toward(entity, intruder.position, dt)
+			return
+	var master := _find_dog_master(entity)
+	if master != null:
+		var dist := entity.position.distance_to(master.position)
+		if dist > 10.0:
+			_move_toward(entity, master.position, dt)
+			return
+		if dist > 3.0:
+			_move_toward(entity, master.position, dt * 0.5)
+			return
+	_ai_wander_only(entity, dt)
+
+func _find_dog_master(dog: SimEntity) -> SimEntity:
+	var best: SimEntity = null
+	var best_dist := 48.0
+	for id in entities:
+		var human: SimEntity = entities[id]
+		if not human.is_human() or not human.alive:
+			continue
+		if dog.village_id >= 0 and human.village_id != dog.village_id:
+			continue
+		var dist := dog.position.distance_to(human.position)
+		if dist < best_dist:
+			best_dist = dist
+			best = human
+	return best
+
+func _find_territory_intruder_for_dog(dog: SimEntity) -> SimEntity:
+	if dog.village_id < 0 or village_manager == null:
+		return null
+	var village: VillageManager.Village = village_manager.get_village(dog.village_id)
+	if village == null:
+		return null
+	var civ := _civ()
+	var social := _social()
+	var best: SimEntity = null
+	var best_dist := 64.0
+	for id in entities:
+		var other: SimEntity = entities[id]
+		if not other.is_human() or not other.alive:
+			continue
+		if other.village_id == dog.village_id:
+			continue
+		if not village.contains_point(other.position):
+			continue
+		if civ and civ.can_enter_territory(other.village_id, village, social, other, _active_raids):
+			continue
+		var dist := dog.position.distance_to(other.position)
+		if dist < best_dist:
+			best_dist = dist
+			best = other
+	return best
+
+func _is_huntable_animal(entity: SimEntity) -> bool:
+	return entity.alive and entity.entity_type == SimEntity.EntityType.ANIMAL and not entity.is_domestic_animal()
 
 func _enter_shelter(entity: SimEntity, shelter: SimEntity) -> void:
 	if shelter.occupants.size() >= shelter.shelter_capacity:
@@ -1053,7 +1155,7 @@ func _find_nearest_animal(entity: SimEntity) -> int:
 		entity.position,
 		entities,
 		72.0,
-		func(other: SimEntity) -> bool: return other.entity_type == SimEntity.EntityType.ANIMAL and other.alive
+		func(other: SimEntity) -> bool: return _is_huntable_animal(other)
 	)
 
 func _find_nearest_completed_building(village_id: int, building_type: String, from_pos: Vector2) -> SimEntity:
@@ -1830,9 +1932,13 @@ func _apply_spawn_def(entity: SimEntity, def: Dictionary, type_name: String) -> 
 				"HUMAN":
 					entity.entity_type = SimEntity.EntityType.HUMAN
 					entity.display_name = NameGenerator.generate_name()
-				"ANIMAL", "DEER", "BOAR", "SHEEP", "COW":
+				"ANIMAL", "DEER", "BOAR", "SHEEP", "COW", "DOG":
 					entity.entity_type = SimEntity.EntityType.ANIMAL
 					entity.display_name = def.get("name", type_name.capitalize())
+				"HORSE":
+					entity.entity_type = SimEntity.EntityType.ANIMAL
+					entity.subtype = "horse"
+					entity.display_name = def.get("name", "Horse")
 				"FOOD":
 					entity.entity_type = SimEntity.EntityType.FOOD
 				"TREE":

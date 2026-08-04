@@ -232,7 +232,7 @@ func _add_spawn_buttons() -> void:
 	_add_section("Spawn at map center")
 	var row := HBoxContainer.new()
 	_content.add_child(row)
-	for type_name in ["HUMAN", "DEER", "BOAR", "SHEEP", "COW", "WHEAT_SEED", "CORN_SEED", "CARROT_SEED", "FOOD", "TREE"]:
+	for type_name in ["HUMAN", "DEER", "BOAR", "SHEEP", "COW", "HORSE", "DOG", "WHEAT_SEED", "CORN_SEED", "CARROT_SEED", "FOOD", "TREE"]:
 		var btn := Button.new()
 		btn.text = type_name
 		btn.pressed.connect(_spawn_entity_type.bind(type_name))

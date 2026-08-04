@@ -154,7 +154,7 @@ func _initialize() -> void:
 		if power_grid.get_child_count() < 4:
 			errors.append("Power grid missing tool buttons (got %d)" % power_grid.get_child_count())
 
-	for i in 12:
+	for i in 16:
 		var tex: Texture2D = ToolIcons.get_tool_icon(i)
 		if tex == null or tex.get_width() <= 0:
 			errors.append("ToolIcons.get_tool_icon(%d) invalid" % i)

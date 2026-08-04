@@ -203,6 +203,8 @@ static func _draw_animal(canvas: CanvasItem, entity: SimEntity, pos: Vector2) ->
 			_draw_sheep(canvas, pos)
 		"cow":
 			_draw_cow(canvas, pos)
+		"dog":
+			_draw_dog(canvas, pos)
 		_:
 			_ensure_caches()
 			_draw_pixel_sprite(canvas, pos, _animal_pixels, 1.0)
@@ -244,6 +246,16 @@ static func _draw_cow(canvas: CanvasItem, pos: Vector2) -> void:
 		[0, Palette.OUTLINE, Palette.OUTLINE, Palette.OUTLINE, 0],
 	]
 	_draw_pixel_sprite(canvas, pos, pixels, 1.0)
+
+static func _draw_dog(canvas: CanvasItem, pos: Vector2) -> void:
+	var pixels := [
+		[0, Color("#6a4a30"), Color("#8a6038"), Color("#6a4a30"), 0],
+		[Color("#6a4a30"), Color("#8a6038"), Color("#2a2018"), Color("#8a6038"), Color("#6a4a30")],
+		[0, Color("#8a6038"), Color("#8a6038"), Color("#8a6038"), 0],
+		[Color("#6a4a30"), Palette.OUTLINE, 0, Palette.OUTLINE, Color("#6a4a30")],
+	]
+	_draw_pixel_sprite(canvas, pos, pixels, 1.0)
+	canvas.draw_line(pos + Vector2(3, -2), pos + Vector2(4, -4), Color("#6a4a30"), 1.0)
 
 static func _draw_food(canvas: CanvasItem, pos: Vector2) -> void:
 	canvas.draw_rect(Rect2(pos.x - 1, pos.y - 1, 2, 2), Palette.FOOD_BERRY)
