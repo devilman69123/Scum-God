@@ -38,6 +38,7 @@ signal skill_unlocked(village_id: int, skill_id: String)
 signal village_automatic_changed(village_id: int, enabled: bool)
 signal world_automatic_changed(enabled: bool)
 signal era_advanced(village_id: int, era_id: String)
+signal job_level_up(entity_id: int, job_id: String, level: int)
 signal disaster_triggered(disaster_id: String, village_id: int)
 
 # Save events

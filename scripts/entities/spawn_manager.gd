@@ -44,6 +44,9 @@ func _social() -> Node:
 func _society() -> Node:
 	return get_node_or_null("/root/SocietyManager")
 
+func _jobs() -> Node:
+	return get_node_or_null("/root/JobManager")
+
 func reload_data_tables() -> void:
 	spawn_defs.clear()
 	building_defs.clear()
@@ -309,29 +312,59 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 				_try_resolve_raid(entity.village_id, entity.raid_target_village_id)
 			return
 
-	if entity.job == "farmer" and entity.village_id >= 0:
-		_do_farm_work(entity, dt)
-		return
-
-	if entity.job == "hunter":
-		_do_hunt_work(entity, dt)
-		return
-
-	if entity.job == "collector":
-		_do_collect_work(entity, dt)
-		return
-
-	if entity.job == "woodcutter" and entity.village_id >= 0:
-		_do_woodcut_work(entity, dt)
-		return
-
-	if entity.job == "builder" and entity.village_id >= 0:
-		_do_builder_work(entity, dt)
-		return
-
-	if entity.job in ["researcher", "trader", "soldier"] and entity.village_id >= 0:
-		_do_patrol_work(entity, dt)
-		return
+	var jobs := _jobs()
+	var work: String = jobs.get_work_type(entity.job) if jobs else ""
+	if work == "":
+		# Legacy job ids before jobs.json
+		match entity.job:
+			"farmer":
+				work = "farm"
+			"hunter":
+				work = "hunt"
+			"collector", "woodcutter", "gatherer":
+				work = "gather"
+			"builder":
+				work = "build"
+			"researcher", "trader", "soldier", "leader":
+				work = "patrol"
+	match work:
+		"farm":
+			if entity.village_id >= 0:
+				_do_farm_work(entity, dt)
+			return
+		"hunt":
+			_do_hunt_work(entity, dt)
+			return
+		"gather":
+			_do_gather_work(entity, dt)
+			return
+		"build":
+			if entity.village_id >= 0:
+				_do_builder_work(entity, dt)
+			return
+		"smith":
+			if entity.village_id >= 0:
+				_do_blacksmith_work(entity, dt)
+			return
+		"mine":
+			if entity.village_id >= 0:
+				_do_mine_work(entity, dt)
+			return
+		"work":
+			if entity.village_id >= 0:
+				_do_worker_work(entity, dt)
+			return
+		"leader", "patrol":
+			if entity.village_id >= 0:
+				_do_patrol_work(entity, dt)
+			return
+		"beg":
+			_do_beggar_work(entity, dt)
+			return
+		"crime":
+			if entity.village_id >= 0:
+				_do_criminal_work(entity, dt)
+			return
 
 	if not entity.has_target or entity.position.distance_to(entity.target_position) < 2.0:
 		entity.target_position = _pick_wander_target(entity)
@@ -611,6 +644,7 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 			var added: int = village_manager.deposit(entity.village_id, "food", yield_amt)
 			if added > 0:
 				_remove_entity(crop_id)
+				_award_job_xp(entity, "farmer")
 		return
 	var target_farm: SimEntity = _find_nearest_farm(entity)
 	if target_farm == null:
@@ -634,6 +668,12 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 				)
 				if added > 0:
 					farm_cooldowns[target_farm.id] = sim_tick_count
+					_award_job_xp(entity, "farmer")
+
+func _award_job_xp(entity: SimEntity, job_id: String) -> void:
+	var jobs := _jobs()
+	if jobs and jobs.has_method("award_job_xp"):
+		jobs.award_job_xp(entity, job_id)
 
 func _find_nearest_farm(entity: SimEntity) -> SimEntity:
 	var farm_id := _spatial_grid.query_nearest_id(
@@ -703,9 +743,28 @@ func _do_hunt_work(entity: SimEntity, dt: float) -> void:
 	if entity.position.distance_to(animal.position) < 4.0:
 		_kill_entity(animal, "hunted")
 		if village_manager and entity.village_id >= 0:
-			village_manager.deposit(entity.village_id, "food", 2)
+			var jobs := _jobs()
+			var bonus: int = 0
+			if jobs:
+				bonus = int(jobs.get_level_multiplier(entity, "hunter")) - 1
+			var food_amt: int = 2 + bonus
+			if village_manager.deposit(entity.village_id, "food", food_amt) > 0:
+				_award_job_xp(entity, "hunter")
 
-func _do_collect_work(entity: SimEntity, dt: float) -> void:
+func _do_gather_work(entity: SimEntity, dt: float) -> void:
+	if entity.village_id < 0 or village_manager == null:
+		_do_collect_work(entity, dt)
+		return
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	var prefer_wood := int(village.stockpile.get("wood", 0)) < int(village.stockpile.get("food", 0))
+	if prefer_wood:
+		if _try_woodcut(entity, dt):
+			return
+	if _try_collect_food(entity, dt):
+		return
+	_try_woodcut(entity, dt)
+
+func _try_collect_food(entity: SimEntity, dt: float) -> bool:
 	var food_id := _spatial_grid.query_nearest_id(
 		entity.position,
 		entities,
@@ -713,24 +772,43 @@ func _do_collect_work(entity: SimEntity, dt: float) -> void:
 		func(other: SimEntity) -> bool: return other.entity_type == SimEntity.EntityType.FOOD
 	)
 	if food_id < 0:
-		_ai_wander_only(entity, dt)
-		return
+		return false
 	var food: SimEntity = entities[food_id]
 	_move_toward(entity, food.position, dt)
 	if entity.position.distance_to(food.position) < 4.0 and village_manager and entity.village_id >= 0:
-		if village_manager.deposit(entity.village_id, "food", 1) > 0:
+		var jobs := _jobs()
+		var bonus: int = 0
+		if jobs:
+			bonus = int(jobs.get_level_multiplier(entity, "gatherer")) - 1
+		if village_manager.deposit(entity.village_id, "food", 1 + bonus) > 0:
 			_remove_entity(food_id)
+			_award_job_xp(entity, "gatherer")
+			return true
+	return entity.position.distance_to(food.position) < 8.0
 
-func _do_woodcut_work(entity: SimEntity, dt: float) -> void:
+func _try_woodcut(entity: SimEntity, dt: float) -> bool:
 	var tree_id := _find_nearest_tree(entity)
 	if tree_id < 0:
-		_ai_wander_only(entity, dt)
-		return
+		return false
 	var tree: SimEntity = entities[tree_id]
 	_move_toward(entity, tree.position, dt)
 	if entity.position.distance_to(tree.position) < 4.0 and village_manager:
-		village_manager.deposit(entity.village_id, "wood", GameConfig.TREE_WOOD_YIELD)
-		_remove_entity(tree_id)
+		var jobs := _jobs()
+		var yield_amt: int = GameConfig.TREE_WOOD_YIELD
+		if jobs:
+			yield_amt = maxi(1, int(round(float(yield_amt) * jobs.get_level_multiplier(entity, "gatherer"))))
+		if village_manager.deposit(entity.village_id, "wood", yield_amt) > 0:
+			_remove_entity(tree_id)
+			_award_job_xp(entity, "gatherer")
+			return true
+	return entity.position.distance_to(tree.position) < 8.0
+
+func _do_collect_work(entity: SimEntity, dt: float) -> void:
+	_try_collect_food(entity, dt)
+
+func _do_woodcut_work(entity: SimEntity, dt: float) -> void:
+	if not _try_woodcut(entity, dt):
+		_ai_wander_only(entity, dt)
 
 func _do_builder_work(entity: SimEntity, dt: float) -> void:
 	var site: SimEntity = _find_nearest_incomplete_building(entity.village_id, entity.position)
@@ -738,6 +816,134 @@ func _do_builder_work(entity: SimEntity, dt: float) -> void:
 		_ai_wander_only(entity, dt)
 		return
 	_move_toward(entity, site.position, dt)
+	if entity.position.distance_to(site.position) < 8.0:
+		var jobs := _jobs()
+		var mult: float = jobs.get_level_multiplier(entity, "builder") if jobs else 1.0
+		site.build_progress += dt * 2.5 * mult
+		if site.build_progress >= site.build_time:
+			site.build_progress = site.build_time
+		if sim_tick_count % 10 == 0:
+			_award_job_xp(entity, "builder")
+
+func _do_blacksmith_work(entity: SimEntity, dt: float) -> void:
+	if village_manager == null:
+		return
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	if village == null:
+		return
+	_move_toward(entity, village.center, dt)
+	if entity.position.distance_to(village.center) > 6.0:
+		return
+	if int(village.stockpile.get("wood", 0)) < 1:
+		return
+	if sim_tick_count % 20 != 0:
+		return
+	if village_manager.withdraw(entity.village_id, "wood", 1) > 0:
+		village.tech_points += 1
+		_award_job_xp(entity, "blacksmith")
+
+func _do_mine_work(entity: SimEntity, dt: float) -> void:
+	var target := _find_mining_spot(entity)
+	if target == Vector2.INF:
+		_ai_wander_only(entity, dt)
+		return
+	_move_toward(entity, target, dt)
+	if entity.position.distance_to(target) < 4.0 and village_manager and entity.village_id >= 0:
+		var jobs := _jobs()
+		var yield_amt: int = 1
+		if jobs:
+			yield_amt = maxi(1, int(round(float(yield_amt) * jobs.get_level_multiplier(entity, "miner"))))
+		if village_manager.deposit(entity.village_id, "wood", yield_amt) > 0:
+			_award_job_xp(entity, "miner")
+
+func _find_mining_spot(entity: SimEntity) -> Vector2:
+	if world_manager == null:
+		return Vector2.INF
+	var best := Vector2.INF
+	var best_dist := INF
+	var ex := int(entity.position.x)
+	var ey := int(entity.position.y)
+	for dy in range(-16, 17):
+		for dx in range(-16, 17):
+			var wx := ex + dx
+			var wy := ey + dy
+			var tile: WorldTile = world_manager.get_world_data().get_tile(wx, wy)
+			if tile == null:
+				continue
+			if tile.elevation < 0.55:
+				continue
+			if not is_position_walkable(wx, wy):
+				continue
+			var dist := entity.position.distance_to(Vector2(wx, wy))
+			if dist < best_dist:
+				best_dist = dist
+				best = Vector2(wx, wy)
+	return best
+
+func _do_worker_work(entity: SimEntity, dt: float) -> void:
+	if village_manager == null:
+		return
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	if village == null:
+		return
+	var food: int = int(village.stockpile.get("food", 0))
+	var wood: int = int(village.stockpile.get("wood", 0))
+	if _find_nearest_incomplete_building(entity.village_id, entity.position) != null and wood >= 1:
+		_do_builder_work(entity, dt)
+	elif food < 6:
+		_do_gather_work(entity, dt)
+	elif wood < 6:
+		if not _try_woodcut(entity, dt):
+			_do_patrol_work(entity, dt)
+	else:
+		_do_patrol_work(entity, dt)
+
+func _do_beggar_work(entity: SimEntity, dt: float) -> void:
+	if village_manager == null:
+		_ai_wander_only(entity, dt)
+		return
+	var nearest_center := Vector2.INF
+	var nearest_dist := INF
+	for vid in village_manager.villages:
+		var village: VillageManager.Village = village_manager.get_village(vid)
+		if village == null:
+			continue
+		var dist := entity.position.distance_to(village.center)
+		if dist < nearest_dist:
+			nearest_dist = dist
+			nearest_center = village.center
+	if nearest_center == Vector2.INF:
+		_ai_wander_only(entity, dt)
+		return
+	_move_toward(entity, nearest_center, dt)
+	if nearest_dist < 8.0 and sim_tick_count % 30 == 0 and randf() < 0.35:
+		for vid in village_manager.villages:
+			var village: VillageManager.Village = village_manager.get_village(vid)
+			if village == null:
+				continue
+			if entity.position.distance_to(village.center) > 10.0:
+				continue
+			if village_manager.withdraw(vid, "food", 1) > 0:
+				entity.hunger = maxf(entity.hunger - 0.35, 0.0)
+				_award_job_xp(entity, "beggar")
+				break
+
+func _do_criminal_work(entity: SimEntity, dt: float) -> void:
+	if village_manager == null:
+		return
+	var target_vid: int = entity.village_id
+	var village: VillageManager.Village = village_manager.get_village(target_vid)
+	if village == null:
+		return
+	_move_toward(entity, village.center, dt)
+	if entity.position.distance_to(village.center) > 8.0:
+		return
+	if sim_tick_count % 25 != 0:
+		return
+	var stolen: int = village_manager.withdraw(target_vid, "food", 1)
+	if stolen > 0:
+		entity.hunger = maxf(entity.hunger - 0.4, 0.0)
+		_award_job_xp(entity, "criminal")
 
 func _do_patrol_work(entity: SimEntity, dt: float) -> void:
 	if village_manager == null:
@@ -779,39 +985,9 @@ func _try_kidnap_prisoner(attacker_id: int, defender_id: int) -> void:
 			chronicle.log_custom("%s captured %s from %s." % [attacker.name, captured.display_name, defender.name])
 
 func _balance_village_jobs() -> void:
-	if village_manager == null:
-		return
-	var society := _society()
-	if society == null:
-		return
-	for vid in village_manager.villages:
-		var village: VillageManager.Village = village_manager.get_village(vid)
-		if village == null:
-			continue
-		var counts: Dictionary = {}
-		var idle: Array = []
-		for member_id in village.member_ids:
-			if not entities.has(member_id):
-				continue
-			var entity: SimEntity = entities[member_id]
-			if not entity.is_human() or not entity.alive:
-				continue
-			if entity.job in ["raider", "kidnapper"]:
-				continue
-			if entity.job == "":
-				idle.append(entity)
-				continue
-			counts[entity.job] = int(counts.get(entity.job, 0)) + 1
-		var member_count: int = village_manager.get_live_member_count(vid)
-		var targets: Dictionary = society.get_job_targets(village, member_count)
-		var job_order: Array = ["farmer", "hunter", "woodcutter", "collector", "builder", "researcher", "trader", "soldier"]
-		for job_name in job_order:
-			var want: int = int(targets.get(job_name, 0))
-			var have: int = int(counts.get(job_name, 0))
-			while have < want and not idle.is_empty():
-				var worker: SimEntity = idle.pop_back()
-				worker.job = job_name
-				have += 1
+	var jobs := _jobs()
+	if jobs and jobs.has_method("balance_village_jobs") and village_manager:
+		jobs.balance_village_jobs(village_manager, entities)
 
 func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 	if entities.size() >= GameConfig.entity_cap:

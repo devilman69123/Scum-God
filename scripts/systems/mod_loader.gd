@@ -13,6 +13,7 @@ const DATA_FILES: Array = [
 	"skill_trees.json",
 	"society.json",
 	"eras.json",
+	"jobs.json",
 ]
 
 func _ready() -> void:

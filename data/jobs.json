@@ -1,0 +1,137 @@
+{
+  "xp_per_action": 1,
+  "xp_per_level": 10,
+  "max_level": 10,
+  "base_stay_chance": 0.2,
+  "stay_chance_per_level": 0.08,
+  "rebalance_roll_interval": 2,
+  "job_order": [
+    "leader",
+    "farmer",
+    "gatherer",
+    "hunter",
+    "builder",
+    "blacksmith",
+    "miner",
+    "soldier",
+    "researcher",
+    "trader",
+    "worker",
+    "beggar",
+    "criminal"
+  ],
+  "priority_scale": {
+    "farmer": {"key": "farming", "weight": 0.4},
+    "gatherer": {"key": "collecting", "weight": 0.35},
+    "hunter": {"key": "hunting", "weight": 0.3},
+    "builder": {"key": "building", "weight": 0.2},
+    "blacksmith": {"key": "building", "weight": 0.08},
+    "miner": {"key": "collecting", "weight": 0.12},
+    "soldier": {"key": "soldiering", "weight": 0.2},
+    "researcher": {"key": "researching", "weight": 0.15},
+    "trader": {"key": "trading", "weight": 0.1},
+    "worker": {"key": "collecting", "weight": 0.1}
+  },
+  "legacy_job_aliases": {
+    "collector": "gatherer",
+    "woodcutter": "gatherer"
+  },
+  "jobs": [
+    {
+      "id": "leader",
+      "name": "Leader",
+      "work": "leader",
+      "leader_only": true,
+      "slots": 1,
+      "required_skills": [],
+      "description": "Guides the village and coordinates workers."
+    },
+    {
+      "id": "soldier",
+      "name": "Soldier",
+      "work": "patrol",
+      "required_skills": ["raid_warfare"],
+      "description": "Defends territory and trains for raids."
+    },
+    {
+      "id": "farmer",
+      "name": "Farmer",
+      "work": "farm",
+      "required_skills": ["farming"],
+      "description": "Tends crops and farm buildings."
+    },
+    {
+      "id": "gatherer",
+      "name": "Gatherer",
+      "work": "gather",
+      "required_skills": ["foraging"],
+      "description": "Forages food and gathers wood."
+    },
+    {
+      "id": "hunter",
+      "name": "Hunter",
+      "work": "hunt",
+      "required_skills": ["hunting"],
+      "description": "Tracks and hunts wild animals."
+    },
+    {
+      "id": "builder",
+      "name": "Builder",
+      "work": "build",
+      "required_skills": [],
+      "min_wood": 1,
+      "description": "Constructs village buildings."
+    },
+    {
+      "id": "blacksmith",
+      "name": "Blacksmith",
+      "work": "smith",
+      "required_skills": ["smithing_1"],
+      "min_wood": 3,
+      "description": "Forges tools from wood and boosts village output."
+    },
+    {
+      "id": "miner",
+      "name": "Miner",
+      "work": "mine",
+      "required_skills": ["smithing_1"],
+      "description": "Extracts stone and ore from rocky ground."
+    },
+    {
+      "id": "worker",
+      "name": "Worker",
+      "work": "work",
+      "required_skills": [],
+      "description": "General labor — fills gaps in food, wood, and construction."
+    },
+    {
+      "id": "researcher",
+      "name": "Researcher",
+      "work": "patrol",
+      "required_skills": [],
+      "description": "Studies and advances village knowledge."
+    },
+    {
+      "id": "trader",
+      "name": "Trader",
+      "work": "patrol",
+      "required_skills": ["trade_1"],
+      "description": "Handles commerce with other villages."
+    },
+    {
+      "id": "beggar",
+      "name": "Beggar",
+      "work": "beg",
+      "requires_village": false,
+      "description": "Homeless villager surviving on handouts."
+    },
+    {
+      "id": "criminal",
+      "name": "Criminal",
+      "work": "crime",
+      "required_skills": [],
+      "crime_food_threshold": 4,
+      "description": "Steals supplies when the village is desperate."
+    }
+  ]
+}

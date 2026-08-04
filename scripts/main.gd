@@ -94,6 +94,9 @@ func _seed_starter_content() -> void:
 				farmer_count += 1
 
 	village_manager.pick_leader(village.id)
+	var jobs := get_node_or_null("/root/JobManager")
+	if jobs and jobs.has_method("balance_village_jobs"):
+		jobs.balance_village_jobs(village_manager, spawn_manager.get_entities())
 
 	ChronicleManager.log_custom("The world awakens. Five souls wander a new land.")
 	_seed_rival_wanderers()

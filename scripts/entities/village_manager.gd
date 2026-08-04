@@ -202,6 +202,9 @@ func pick_leader(village_id: int) -> int:
 		if chronicle:
 			var leader_name: String = spawn_manager.get_entities()[best_id].display_name
 			chronicle.log_leader_elected(village.name, leader_name)
+	var jobs := get_node_or_null("/root/JobManager")
+	if jobs and jobs.has_method("sync_leader_job"):
+		jobs.sync_leader_job(village, spawn_manager.get_entities())
 	return best_id
 
 func get_live_member_count(village_id: int) -> int:

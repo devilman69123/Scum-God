@@ -118,13 +118,15 @@ func get_trade_multiplier(village: VillageManager.Village) -> float:
 	return 1.0 + get_priority(village, "trading") * 0.6
 
 func get_job_targets(village: VillageManager.Village, member_count: int) -> Dictionary:
+	var jobs := get_node_or_null("/root/JobManager")
+	if jobs and jobs.has_method("get_job_targets"):
+		return jobs.get_job_targets(village, member_count)
 	var pri := get_priorities(village)
 	var scale := float(member_count)
 	return {
 		"farmer": int(round(scale * float(pri.get("farming", 0.0)) * 0.4)),
 		"hunter": int(round(scale * float(pri.get("hunting", 0.0)) * 0.3)),
-		"woodcutter": int(round(scale * float(pri.get("collecting", 0.0)) * 0.25)),
-		"collector": int(round(scale * float(pri.get("collecting", 0.0)) * 0.2)),
+		"gatherer": int(round(scale * float(pri.get("collecting", 0.0)) * 0.45)),
 		"builder": int(round(scale * float(pri.get("building", 0.0)) * 0.2)),
 		"researcher": int(round(scale * float(pri.get("researching", 0.0)) * 0.15)),
 		"trader": int(round(scale * float(pri.get("trading", 0.0)) * 0.1)),

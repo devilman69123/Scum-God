@@ -22,6 +22,7 @@ var speed: float = 40.0
 var target_position: Vector2 = Vector2.ZERO
 var has_target: bool = false
 var job: String = ""
+var job_xp: Dictionary = {}
 var village_id: int = -1
 var home_building_id: int = -1
 var raid_target_village_id: int = -1
@@ -87,7 +88,12 @@ func summarize(village_manager: Node = null) -> String:
 		if subtype != "":
 			lines.append("Species: %s" % subtype.capitalize())
 		if job != "":
-			lines.append("Job: %s" % job)
+			var xp: int = int(job_xp.get(job, 0))
+			var level: int = mini(10, xp / 10)
+			if level > 0:
+				lines.append("Job: %s Lv.%d" % [job.capitalize(), level])
+			else:
+				lines.append("Job: %s" % job.capitalize())
 		if village_id >= 0:
 			if village_manager and village_manager.has_method("get_village"):
 				var village = village_manager.get_village(village_id)
@@ -136,6 +142,7 @@ func to_dict() -> Dictionary:
 		"has_target": has_target,
 		"target_position": {"x": target_position.x, "y": target_position.y},
 		"job": job,
+		"job_xp": job_xp,
 		"village_id": village_id,
 		"home_building_id": home_building_id,
 		"raid_target_village_id": raid_target_village_id,
@@ -180,6 +187,9 @@ func from_dict(data: Dictionary) -> void:
 	var tp: Dictionary = data.get("target_position", {})
 	target_position = Vector2(tp.get("x", 0), tp.get("y", 0))
 	job = data.get("job", "")
+	if job == "collector" or job == "woodcutter":
+		job = "gatherer"
+	job_xp = data.get("job_xp", {})
 	village_id = data.get("village_id", -1)
 	home_building_id = data.get("home_building_id", -1)
 	raid_target_village_id = data.get("raid_target_village_id", -1)
