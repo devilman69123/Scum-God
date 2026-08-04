@@ -1,10 +1,11 @@
 class_name SimEntity
 extends RefCounted
 
-enum EntityType { HUMAN, ANIMAL, FOOD, TREE, ITEM, BUILDING }
+enum EntityType { HUMAN, ANIMAL, FOOD, TREE, ITEM, BUILDING, CROP }
 
 var id: int = -1
 var entity_type: EntityType = EntityType.HUMAN
+var subtype: String = ""
 var display_name: String = ""
 var position: Vector2 = Vector2.ZERO
 var health: float = 100.0
@@ -43,6 +44,9 @@ var thirst_rate: float = 0.03
 var warmth_decay: float = 0.015
 var nutrition: float = 0.0
 var hydration: float = 0.0
+var growth_progress: float = 0.0
+var growth_time: float = 0.0
+var crop_yield: int = 1
 
 func _init(eid: int = -1) -> void:
 	id = eid
@@ -54,7 +58,13 @@ func is_building() -> bool:
 	return entity_type == EntityType.BUILDING
 
 func is_consumable() -> bool:
-	return entity_type == EntityType.FOOD
+	return entity_type == EntityType.FOOD or (entity_type == EntityType.CROP and growth_progress >= 1.0)
+
+func is_crop() -> bool:
+	return entity_type == EntityType.CROP
+
+func is_crop_mature() -> bool:
+	return entity_type == EntityType.CROP and growth_progress >= 1.0
 
 func is_mobile() -> bool:
 	return entity_type in [EntityType.HUMAN, EntityType.ANIMAL]
@@ -74,6 +84,8 @@ func summarize(village_manager: Node = null) -> String:
 		lines.append("Hunger: %.0f%%" % (hunger * 100))
 		lines.append("Thirst: %.0f%%" % (thirst * 100))
 		lines.append("Warmth: %.0f%%" % (warmth * 100))
+		if subtype != "":
+			lines.append("Species: %s" % subtype.capitalize())
 		if job != "":
 			lines.append("Job: %s" % job)
 		if village_id >= 0:
@@ -93,6 +105,10 @@ func summarize(village_manager: Node = null) -> String:
 			var target = village_manager.get_village(raid_target_village_id)
 			if target:
 				lines.append("Raiding: %s" % target.name)
+	elif is_crop():
+		var stage := "Mature" if growth_progress >= 1.0 else "Growing"
+		lines.append("Crop: %s" % (subtype.capitalize() if subtype != "" else "Seed"))
+		lines.append("Stage: %s (%.0f%%)" % [stage, clampf(growth_progress, 0.0, 1.0) * 100])
 	if is_building():
 		lines.append("Building: %s" % building_type)
 		if not completed:
@@ -136,6 +152,12 @@ func to_dict() -> Dictionary:
 		"hunger_rate": hunger_rate,
 		"thirst_rate": thirst_rate,
 		"warmth_decay": warmth_decay,
+		"nutrition": nutrition,
+		"hydration": hydration,
+		"subtype": subtype,
+		"growth_progress": growth_progress,
+		"growth_time": growth_time,
+		"crop_yield": crop_yield,
 	}
 
 func from_dict(data: Dictionary) -> void:
@@ -174,3 +196,9 @@ func from_dict(data: Dictionary) -> void:
 	hunger_rate = data.get("hunger_rate", 0.02)
 	thirst_rate = data.get("thirst_rate", 0.03)
 	warmth_decay = data.get("warmth_decay", 0.015)
+	nutrition = data.get("nutrition", 0.0)
+	hydration = data.get("hydration", 0.0)
+	subtype = data.get("subtype", "")
+	growth_progress = data.get("growth_progress", 0.0)
+	growth_time = data.get("growth_time", 0.0)
+	crop_yield = data.get("crop_yield", 1)

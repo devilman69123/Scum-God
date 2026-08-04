@@ -42,7 +42,11 @@ func _init_tools() -> void:
 	tools.append(TerraformTool.new(TerraformTool.Mode.MOISTURE))
 	tools.append(TerraformTool.new(TerraformTool.Mode.TEMPERATURE))
 
-	var spawn_types := ["HUMAN", "ANIMAL", "FOOD", "TREE", "ITEM"]
+	var spawn_types := [
+		"HUMAN", "DEER", "BOAR", "SHEEP", "COW",
+		"WHEAT_SEED", "CORN_SEED", "CARROT_SEED",
+		"FOOD", "TREE",
+	]
 	for st in spawn_types:
 		var tool := SpawnTool.new(st)
 		tool.set_spawn_manager(spawn_manager)

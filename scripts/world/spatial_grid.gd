@@ -40,7 +40,7 @@ func rebuild(entities: Dictionary) -> void:
 	clear()
 	for id in entities:
 		var entity: SimEntity = entities[id]
-		if not entity.alive and not entity.is_building():
+		if not entity.alive and not entity.is_building() and not entity.is_crop():
 			continue
 		insert(id, entity.position)
 

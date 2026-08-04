@@ -3,8 +3,8 @@ extends CanvasLayer
 const CATEGORIES := [
 	{"name": "Main", "tools": []},
 	{"name": "Terrain", "tools": [0, 1, 2, 3]},
-	{"name": "Life", "tools": [4, 5, 6, 7, 8]},
-	{"name": "Build", "tools": [9, 10, 11]},
+	{"name": "Life", "tools": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13]},
+	{"name": "Build", "tools": [14, 15, 16]},
 ]
 
 const MAIN_ACTIONS := [

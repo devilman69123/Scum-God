@@ -3,6 +3,7 @@
     {
       "type": "HUMAN",
       "name": "Human",
+      "category": "human",
       "color": [0.94, 0.85, 0.69],
       "size": 5,
       "hunger_rate": 0.02,
@@ -14,6 +15,8 @@
     {
       "type": "ANIMAL",
       "name": "Animal",
+      "category": "animal",
+      "subtype": "generic",
       "color": [0.55, 0.35, 0.17],
       "size": 5,
       "hunger_rate": 0.015,
@@ -23,16 +26,103 @@
       "speed": 50.0
     },
     {
+      "type": "DEER",
+      "name": "Deer",
+      "category": "animal",
+      "subtype": "deer",
+      "color": [0.72, 0.55, 0.38],
+      "size": 5,
+      "hunger_rate": 0.012,
+      "thirst_rate": 0.018,
+      "warmth_decay": 0.01,
+      "max_health": 50,
+      "speed": 55.0
+    },
+    {
+      "type": "BOAR",
+      "name": "Boar",
+      "category": "animal",
+      "subtype": "boar",
+      "color": [0.45, 0.32, 0.28],
+      "size": 6,
+      "hunger_rate": 0.018,
+      "thirst_rate": 0.015,
+      "warmth_decay": 0.008,
+      "max_health": 80,
+      "speed": 42.0
+    },
+    {
+      "type": "SHEEP",
+      "name": "Sheep",
+      "category": "animal",
+      "subtype": "sheep",
+      "color": [0.88, 0.86, 0.82],
+      "size": 5,
+      "hunger_rate": 0.014,
+      "thirst_rate": 0.016,
+      "warmth_decay": 0.012,
+      "max_health": 55,
+      "speed": 35.0
+    },
+    {
+      "type": "COW",
+      "name": "Cow",
+      "category": "animal",
+      "subtype": "cow",
+      "color": [0.35, 0.28, 0.22],
+      "size": 7,
+      "hunger_rate": 0.02,
+      "thirst_rate": 0.022,
+      "warmth_decay": 0.009,
+      "max_health": 100,
+      "speed": 30.0
+    },
+    {
       "type": "FOOD",
-      "name": "Food",
+      "name": "Berries",
+      "category": "food",
       "color": [0.80, 0.13, 0.15],
       "size": 4,
       "nutrition": 0.5,
       "hydration": 0.1
     },
     {
+      "type": "WHEAT_SEED",
+      "name": "Wheat",
+      "category": "crop",
+      "subtype": "wheat",
+      "color": [0.82, 0.72, 0.28],
+      "size": 4,
+      "growth_time": 18.0,
+      "crop_yield": 2,
+      "nutrition": 0.45
+    },
+    {
+      "type": "CORN_SEED",
+      "name": "Corn",
+      "category": "crop",
+      "subtype": "corn",
+      "color": [0.92, 0.78, 0.18],
+      "size": 4,
+      "growth_time": 22.0,
+      "crop_yield": 3,
+      "nutrition": 0.5
+    },
+    {
+      "type": "CARROT_SEED",
+      "name": "Carrot",
+      "category": "crop",
+      "subtype": "carrot",
+      "color": [0.92, 0.45, 0.12],
+      "size": 4,
+      "growth_time": 14.0,
+      "crop_yield": 2,
+      "nutrition": 0.4
+    },
+    {
       "type": "TREE",
       "name": "Tree",
+      "category": "tree",
       "color": [0.18, 0.54, 0.16],
       "size": 8,
       "walkable": false
@@ -40,6 +130,7 @@
     {
       "type": "ITEM",
       "name": "Item",
+      "category": "item",
       "color": [0.72, 0.66, 0.82],
       "size": 4
     }

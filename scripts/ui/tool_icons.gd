@@ -16,13 +16,18 @@ static func get_tool_icon(tool_index: int) -> Texture2D:
 		2: _draw_moisture(img)
 		3: _draw_temperature(img)
 		4: _draw_human(img)
-		5: _draw_animal(img)
-		6: _draw_food(img)
-		7: _draw_tree(img)
-		8: _draw_item(img)
-		9: _draw_hut(img)
-		10: _draw_farm(img)
-		11: _draw_granary(img)
+		5: _draw_deer(img)
+		6: _draw_boar(img)
+		7: _draw_sheep(img)
+		8: _draw_cow(img)
+		9: _draw_wheat_seed(img)
+		10: _draw_corn_seed(img)
+		11: _draw_carrot_seed(img)
+		12: _draw_food(img)
+		13: _draw_tree(img)
+		14: _draw_hut(img)
+		15: _draw_farm(img)
+		16: _draw_granary(img)
 		_: _draw_unknown(img)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[key] = tex
@@ -122,6 +127,58 @@ static func _draw_human(img: Image) -> void:
 	_px(img, 11, 9, shirt); _px(img, 12, 9, shirt); _px(img, 13, 9, shirt)
 	_px(img, 11, 10, out); _px(img, 12, 10, skin); _px(img, 13, 10, out)
 	_px(img, 10, 11, out); _px(img, 11, 11, skin); _px(img, 13, 11, skin); _px(img, 14, 11, out)
+
+static func _draw_deer(img: Image) -> void:
+	var fur := Color("#b8895a")
+	var antler := Color("#8a6848")
+	_rect(img, 9, 12, 6, 3, fur)
+	_rect(img, 10, 10, 4, 2, fur)
+	_px(img, 8, 9, antler); _px(img, 7, 8, antler)
+	_px(img, 15, 9, antler); _px(img, 16, 8, antler)
+
+static func _draw_boar(img: Image) -> void:
+	var fur := Color("#5a4038")
+	var tusk := Color("#e8e0d0")
+	_rect(img, 8, 12, 8, 4, fur)
+	_rect(img, 9, 10, 5, 2, fur)
+	_px(img, 15, 13, tusk); _px(img, 16, 13, tusk)
+
+static func _draw_sheep(img: Image) -> void:
+	var wool := Color("#e8e4dc")
+	var face := Color("#2a2018")
+	_rect(img, 9, 10, 6, 5, wool)
+	_rect(img, 11, 11, 2, 2, face)
+
+static func _draw_cow(img: Image) -> void:
+	var body := Color("#4a3828")
+	var spot := Color("#e8e0d8")
+	_rect(img, 8, 12, 8, 5, body)
+	_rect(img, 9, 9, 5, 3, body)
+	_rect(img, 11, 11, 2, 2, spot)
+
+static func _draw_wheat_seed(img: Image) -> void:
+	var soil := Color("#5a4028")
+	var sprout := Color("#7ec850")
+	var wheat := Color("#d4b038")
+	_rect(img, 8, 15, 8, 2, soil)
+	_px(img, 12, 14, sprout); _px(img, 12, 13, sprout)
+	_px(img, 11, 10, wheat); _px(img, 12, 9, wheat); _px(img, 13, 10, wheat)
+
+static func _draw_corn_seed(img: Image) -> void:
+	var soil := Color("#5a4028")
+	var stalk := Color("#5cb848")
+	var cob := Color("#f0d040")
+	_rect(img, 8, 15, 8, 2, soil)
+	_px(img, 12, 14, stalk); _px(img, 12, 13, stalk); _px(img, 12, 12, stalk)
+	_px(img, 13, 11, cob); _px(img, 13, 10, cob)
+
+static func _draw_carrot_seed(img: Image) -> void:
+	var soil := Color("#5a4028")
+	var leaf := Color("#4aaa40")
+	var root := Color("#e07020")
+	_rect(img, 8, 15, 8, 2, soil)
+	_px(img, 11, 13, leaf); _px(img, 13, 13, leaf)
+	_rect(img, 11, 14, 2, 3, root)
 
 static func _draw_animal(img: Image) -> void:
 	var fur := Color("#8b5a2b")

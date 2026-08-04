@@ -53,7 +53,13 @@ func _seed_starter_content() -> void:
 	_spawn_humans(5, spawn_pos)
 
 	for i in 3:
-		spawn_manager.spawn_entity("ANIMAL", spawn_pos + Vector2(randf_range(-15, 15), randf_range(-15, 15)))
+		spawn_manager.spawn_entity("DEER", spawn_pos + Vector2(randf_range(-18, 18), randf_range(-18, 18)))
+	spawn_manager.spawn_entity("SHEEP", spawn_pos + Vector2(randf_range(-10, 10), randf_range(-10, 10)))
+
+	for i in 4:
+		var seed_pos := spawn_pos + Vector2(randf_range(-14, 14), randf_range(-14, 14))
+		if spawn_manager.is_position_walkable(int(seed_pos.x), int(seed_pos.y)):
+			spawn_manager.spawn_entity("WHEAT_SEED", seed_pos)
 
 	for i in 8:
 		spawn_manager.spawn_entity("FOOD", spawn_pos + Vector2(randf_range(-12, 12), randf_range(-12, 12)))

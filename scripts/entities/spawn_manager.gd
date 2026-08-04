@@ -136,6 +136,9 @@ func _sim_tick(dt: float) -> void:
 					audio.play_event("building")
 		elif entity.is_mobile():
 			_update_needs(entity, dt)
+		elif entity.is_crop() and entity.growth_progress < 1.0:
+			_update_crop_growth(entity, dt)
+			_needs_redraw = true
 	_founding_tick_accum += 1
 	var social := _social()
 	var founding_interval: int = int(social.config.get("founding_check_interval_ticks", 80)) if social else 80
@@ -155,6 +158,16 @@ func _sim_tick(dt: float) -> void:
 	if disasters and village_manager:
 		disasters.tick(village_manager, self, sim_tick_count)
 	EventBus.sim_tick.emit(sim_tick_count)
+
+func _update_crop_growth(entity: SimEntity, dt: float) -> void:
+	if entity.growth_time <= 0.0:
+		return
+	var rate := 1.0
+	if world_manager:
+		var tile: WorldTile = world_manager.get_world_data().get_tile(int(entity.position.x), int(entity.position.y))
+		if tile:
+			rate = 0.55 + tile.fertility * 0.9
+	entity.growth_progress = minf(entity.growth_progress + dt / entity.growth_time * rate, 1.0)
 
 func _civ() -> Node:
 	return get_node_or_null("/root/CivilizationManager")
@@ -529,6 +542,21 @@ func _find_nearest_shelter(entity: SimEntity) -> int:
 	)
 
 func _do_farm_work(entity: SimEntity, dt: float) -> void:
+	var crop_id := _find_nearest_mature_crop(entity)
+	if crop_id >= 0:
+		var crop: SimEntity = entities[crop_id]
+		_move_toward(entity, crop.position, dt)
+		if entity.position.distance_to(crop.position) < 4.0 and village_manager and entity.village_id >= 0:
+			var yield_amt: int = crop.crop_yield
+			var civ := _civ()
+			var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+			if civ and village:
+				yield_amt = civ.get_farm_deposit_amount(village)
+			yield_amt = maxi(1, yield_amt)
+			var added: int = village_manager.deposit(entity.village_id, "food", yield_amt)
+			if added > 0:
+				_remove_entity(crop_id)
+		return
 	var target_farm: SimEntity = _find_nearest_farm(entity)
 	if target_farm == null:
 		return
@@ -569,6 +597,14 @@ func _find_nearest_farm(entity: SimEntity) -> SimEntity:
 		return null
 	return entities[farm_id]
 
+func _find_nearest_mature_crop(entity: SimEntity) -> int:
+	return _spatial_grid.query_nearest_id(
+		entity.position,
+		entities,
+		72.0,
+		func(other: SimEntity) -> bool: return other.is_crop_mature()
+	)
+
 func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 	if entities.size() >= GameConfig.entity_cap:
 		return null
@@ -578,19 +614,7 @@ func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 	var def: Dictionary = spawn_defs[type_name]
 	var entity := SimEntity.new(next_id)
 	next_id += 1
-
-	match type_name:
-		"HUMAN":
-			entity.entity_type = SimEntity.EntityType.HUMAN
-			entity.display_name = NameGenerator.generate_name()
-		"ANIMAL":
-			entity.entity_type = SimEntity.EntityType.ANIMAL
-		"FOOD":
-			entity.entity_type = SimEntity.EntityType.FOOD
-		"TREE":
-			entity.entity_type = SimEntity.EntityType.TREE
-		"ITEM":
-			entity.entity_type = SimEntity.EntityType.ITEM
+	_apply_spawn_def(entity, def, type_name)
 
 	var c: Array = def.get("color", [1, 1, 1])
 	entity.color = Color(c[0], c[1], c[2])
@@ -621,6 +645,52 @@ func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 			audio.play_event("birth")
 
 	return entity
+
+func _apply_spawn_def(entity: SimEntity, def: Dictionary, type_name: String) -> void:
+	var category: String = str(def.get("category", ""))
+	entity.subtype = str(def.get("subtype", ""))
+	match category:
+		"human":
+			entity.entity_type = SimEntity.EntityType.HUMAN
+			entity.display_name = NameGenerator.generate_name()
+		"animal":
+			entity.entity_type = SimEntity.EntityType.ANIMAL
+			entity.display_name = def.get("name", type_name.capitalize())
+		"food":
+			entity.entity_type = SimEntity.EntityType.FOOD
+			entity.display_name = def.get("name", "Food")
+		"crop":
+			entity.entity_type = SimEntity.EntityType.CROP
+			entity.display_name = def.get("name", "Crop")
+			entity.growth_time = float(def.get("growth_time", 15.0))
+			entity.growth_progress = 0.0
+			entity.crop_yield = int(def.get("crop_yield", 1))
+		"tree":
+			entity.entity_type = SimEntity.EntityType.TREE
+			entity.display_name = def.get("name", "Tree")
+		"item":
+			entity.entity_type = SimEntity.EntityType.ITEM
+			entity.display_name = def.get("name", "Item")
+		_:
+			match type_name:
+				"HUMAN":
+					entity.entity_type = SimEntity.EntityType.HUMAN
+					entity.display_name = NameGenerator.generate_name()
+				"ANIMAL", "DEER", "BOAR", "SHEEP", "COW":
+					entity.entity_type = SimEntity.EntityType.ANIMAL
+					entity.display_name = def.get("name", type_name.capitalize())
+				"FOOD":
+					entity.entity_type = SimEntity.EntityType.FOOD
+				"TREE":
+					entity.entity_type = SimEntity.EntityType.TREE
+				"ITEM":
+					entity.entity_type = SimEntity.EntityType.ITEM
+				_:
+					if type_name.ends_with("_SEED"):
+						entity.entity_type = SimEntity.EntityType.CROP
+						entity.display_name = def.get("name", "Crop")
+						entity.growth_time = float(def.get("growth_time", 15.0))
+						entity.crop_yield = int(def.get("crop_yield", 1))
 
 func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> SimEntity:
 	if not building_defs.has(building_id):
@@ -765,7 +835,7 @@ func _draw() -> void:
 			draw_arc(center_px, radius_px, 0, TAU, 48, Color(village.color, 0.35), 2.0)
 	for id in entities:
 		var entity: SimEntity = entities[id]
-		if not entity.alive and not entity.is_building():
+		if not entity.alive and not entity.is_building() and not entity.is_crop():
 			continue
 		if not visible.has_point(entity.position):
 			continue
