@@ -9,6 +9,7 @@ const VILLAGE_COLORS: Array = [
 var villages: Dictionary = {}
 var next_village_id: int = 0
 var spawn_manager: Node2D
+var _founding_timers: Dictionary = {}
 
 class Village:
 	var id: int = -1
@@ -232,41 +233,108 @@ func check_emergent_founding() -> void:
 	var social := _social()
 	if social == null:
 		return
-	var min_humans: int = int(social.config.get("founding_min_humans", 3))
+	var min_humans: int = int(social.config.get("founding_min_humans", 5))
 	var cluster_r: float = float(social.config.get("founding_cluster_radius", 14))
 	var min_dist: float = float(social.config.get("founding_min_distance", 40))
+	var duration: int = int(social.config.get("founding_duration_ticks", 160))
+	var check_interval: int = int(social.config.get("founding_check_interval_ticks", 80))
 	var unaffiliated: Array = []
 	for id in spawn_manager.get_entities():
 		var entity: SimEntity = spawn_manager.get_entities()[id]
 		if entity.is_human() and entity.alive and entity.village_id < 0:
 			unaffiliated.append(entity)
 	if unaffiliated.size() < min_humans:
+		_founding_timers.clear()
 		return
+
+	var active_keys: Dictionary = {}
 	for seed_entity in unaffiliated:
-		var cluster: Array = []
-		for other in unaffiliated:
-			if seed_entity.position.distance_to(other.position) <= cluster_r:
-				cluster.append(other)
-		if cluster.size() < min_humans:
+		var cluster: Array = _gather_founding_cluster(seed_entity, unaffiliated, cluster_r, min_humans)
+		if cluster.is_empty():
 			continue
-		var centroid := Vector2.ZERO
-		for e in cluster:
-			centroid += e.position
-		centroid /= float(cluster.size())
-		var too_close := false
-		for vid in villages:
-			if centroid.distance_to(villages[vid].center) < min_dist:
-				too_close = true
-				break
-		if too_close:
+		var centroid := _cluster_centroid(cluster)
+		if _too_close_to_village(centroid, min_dist):
 			continue
-		var founder: SimEntity = cluster[0]
-		var village := create_village(centroid, founder.display_name)
-		for e in cluster:
-			e.village_id = village.id
-			add_member(village.id, e.id)
-		pick_leader(village.id)
+		var key: String = _founding_cluster_key(cluster)
+		active_keys[key] = {"cluster": cluster, "centroid": centroid}
+
+	for key in active_keys:
+		var entry: Dictionary = active_keys[key]
+		_founding_timers[key] = int(_founding_timers.get(key, 0)) + check_interval
+		if _founding_timers[key] >= duration:
+			_found_village_from_cluster(entry.cluster, entry.centroid)
+			_founding_timers.erase(key)
+			return
+
+	for key in _founding_timers.keys():
+		if not active_keys.has(key):
+			_founding_timers.erase(key)
+
+func _gather_founding_cluster(seed_entity: SimEntity, unaffiliated: Array, cluster_r: float, min_humans: int) -> Array:
+	var cluster: Array = []
+	for other in unaffiliated:
+		if seed_entity.position.distance_to(other.position) <= cluster_r:
+			cluster.append(other)
+	if cluster.size() < min_humans:
+		return []
+	return cluster
+
+func _cluster_centroid(cluster: Array) -> Vector2:
+	var centroid := Vector2.ZERO
+	for e in cluster:
+		centroid += e.position
+	return centroid / float(cluster.size())
+
+func _too_close_to_village(centroid: Vector2, min_dist: float) -> bool:
+	for vid in villages:
+		if centroid.distance_to(villages[vid].center) < min_dist:
+			return true
+	return false
+
+func _founding_cluster_key(cluster: Array) -> String:
+	var ids: Array = []
+	for e in cluster:
+		ids.append(e.id)
+	ids.sort()
+	return ",".join(ids)
+
+func _found_village_from_cluster(cluster: Array, centroid: Vector2) -> Village:
+	var founder: SimEntity = cluster[0]
+	var village := create_village(centroid, founder.display_name)
+	for e in cluster:
+		e.village_id = village.id
+		add_member(village.id, e.id)
+	assign_founding_jobs(village.id)
+	var chronicle := get_node_or_null("/root/ChronicleManager")
+	if chronicle and chronicle.has_method("log_custom"):
+		chronicle.log_custom("%s founded a new settlement with %d settlers." % [founder.display_name, cluster.size()])
+	return village
+
+func assign_founding_jobs(village_id: int) -> void:
+	if spawn_manager == null or not villages.has(village_id):
 		return
+	pick_leader(village_id)
+	var village: Village = villages[village_id]
+	var founding_jobs: Array = ["soldier", "soldier", "gatherer", "worker"]
+	var candidates: Array = []
+	for member_id in village.member_ids:
+		if member_id == village.leader_id:
+			continue
+		if not spawn_manager.get_entities().has(member_id):
+			continue
+		var entity: SimEntity = spawn_manager.get_entities()[member_id]
+		if entity.is_human() and entity.alive:
+			candidates.append(entity)
+	candidates.sort_custom(func(a: SimEntity, b: SimEntity) -> bool: return a.id < b.id)
+	for job_name in founding_jobs:
+		if candidates.is_empty():
+			break
+		var worker: SimEntity = candidates.pop_front()
+		worker.job = str(job_name)
+		worker.village_id = village_id
+	var jobs := get_node_or_null("/root/JobManager")
+	if jobs and jobs.has_method("sync_leader_job"):
+		jobs.sync_leader_job(village, spawn_manager.get_entities())
 
 func get_nearest_village_id(pos: Vector2, max_distance: float = INF) -> int:
 	var best_id := -1

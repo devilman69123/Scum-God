@@ -83,20 +83,13 @@ func _seed_starter_content() -> void:
 		if spawn_manager.is_position_walkable(int(pos.x), int(pos.y)):
 			spawn_manager.spawn_entity("TREE", pos)
 
-	var farmer_count := 0
 	var entities: Dictionary = spawn_manager.get_entities()
 	for id in entities:
 		var entity: SimEntity = entities[id]
 		if entity.is_human():
 			village_manager.add_member(village.id, id)
-			if farmer_count < 2 and entity.job == "":
-				village_manager.assign_job(village.id, id, "farmer", spawn_manager)
-				farmer_count += 1
 
-	village_manager.pick_leader(village.id)
-	var jobs := get_node_or_null("/root/JobManager")
-	if jobs and jobs.has_method("balance_village_jobs"):
-		jobs.balance_village_jobs(village_manager, spawn_manager.get_entities())
+	village_manager.assign_founding_jobs(village.id)
 
 	ChronicleManager.log_custom("The world awakens. Five souls wander a new land.")
 	_seed_rival_wanderers()

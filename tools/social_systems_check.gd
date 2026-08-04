@@ -67,19 +67,43 @@ func _initialize() -> void:
 	if elected != strong.id:
 		errors.append("Leader should be healthiest villager")
 
-	# Emergent founding from unaffiliated cluster
+	# Emergent founding from unaffiliated cluster (5 people, long enough together)
 	var cluster_origin: Vector2 = Vector2(180, 180)
-	var wanderers: Array = []
-	for i in 3:
+	for i in 5:
 		var pos := cluster_origin + Vector2(i, 0)
 		var human: SimEntity = sm.spawn_entity("HUMAN", pos)
 		if human:
 			human.village_id = -1
-			wanderers.append(human)
 	var villages_before: int = vm.villages.size()
 	vm.check_emergent_founding()
+	vm.check_emergent_founding()
 	if vm.villages.size() <= villages_before:
-		errors.append("Emergent founding should create a new village")
+		errors.append("Emergent founding should create a new village after 5 settlers team up")
+
+	var new_vid: int = -1
+	for vid in vm.villages:
+		if vid == village_a or vid == village_b.id:
+			continue
+		if vm.get_live_member_count(vid) >= 5:
+			new_vid = vid
+			break
+	if new_vid >= 0:
+		var founded: VillageManager.Village = vm.get_village(new_vid)
+		if vm.get_live_member_count(new_vid) < 5:
+			errors.append("Founded village should have 5 members")
+		var job_counts: Dictionary = {}
+		for member_id in founded.member_ids:
+			if sm.get_entities().has(member_id):
+				var job_name: String = sm.get_entities()[member_id].job
+				job_counts[job_name] = int(job_counts.get(job_name, 0)) + 1
+		if int(job_counts.get("leader", 0)) != 1:
+			errors.append("Founded village should have exactly one leader job")
+		if int(job_counts.get("soldier", 0)) != 2:
+			errors.append("Founded village should start with 2 soldiers")
+		if int(job_counts.get("gatherer", 0)) != 1:
+			errors.append("Founded village should start with 1 gatherer")
+		if int(job_counts.get("worker", 0)) != 1:
+			errors.append("Founded village should start with 1 worker")
 
 	# Social save roundtrip
 	var saved: Dictionary = social.serialize()

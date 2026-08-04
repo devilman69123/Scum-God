@@ -20,9 +20,10 @@ func apply_config(data: Dictionary) -> void:
 		"raid_food_need_threshold": 8,
 		"raid_relation_threshold": -0.15,
 		"raid_casualty_chance": 0.12,
-		"founding_min_humans": 3,
+		"founding_min_humans": 5,
 		"founding_cluster_radius": 14,
 		"founding_min_distance": 40,
+		"founding_duration_ticks": 160,
 		"founding_check_interval_ticks": 80,
 		"village_ai_interval_ticks": 40,
 	}
