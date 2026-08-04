@@ -75,6 +75,7 @@ func _on_world_generated() -> void:
 	var session := get_node_or_null("/root/GameSession")
 	if session and session.skip_starter_content:
 		_seeded = true
+		ChronicleManager.log_custom("An empty land awaits. Only Scum God may bring forth life.")
 		return
 	_seeded = true
 	_seed_starter_content()
