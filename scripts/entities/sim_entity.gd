@@ -33,6 +33,8 @@ var children_ids: Array = []
 var apprentice_parent_id: int = -1
 var apprentice_job: String = ""
 var adult_transitioned: bool = false
+var is_slave: bool = false
+var slave_origin_village_id: int = -1
 
 # Building-specific
 var building_type: String = ""
@@ -109,12 +111,15 @@ func summarize(village_manager: Node = null) -> String:
 		if subtype != "":
 			lines.append("Species: %s" % subtype.capitalize())
 		if job != "":
+			var job_label: String = job.capitalize()
+			if is_slave:
+				job_label = "Slave (%s)" % job_label
 			var xp: int = int(job_xp.get(job, 0))
 			var level: int = mini(10, xp / 10)
 			if level > 0:
-				lines.append("Job: %s Lv.%d" % [job.capitalize(), level])
+				lines.append("Job: %s Lv.%d" % [job_label, level])
 			else:
-				lines.append("Job: %s" % job.capitalize())
+				lines.append("Job: %s" % job_label)
 		if is_human() and birth_year >= 0:
 			var life := Engine.get_main_loop()
 			if life is SceneTree:
@@ -182,6 +187,8 @@ func to_dict() -> Dictionary:
 		"apprentice_parent_id": apprentice_parent_id,
 		"apprentice_job": apprentice_job,
 		"adult_transitioned": adult_transitioned,
+		"is_slave": is_slave,
+		"slave_origin_village_id": slave_origin_village_id,
 		"production_progress": production_progress,
 		"production_time": production_time,
 		"production_unit": production_unit,
@@ -241,6 +248,8 @@ func from_dict(data: Dictionary) -> void:
 	apprentice_parent_id = data.get("apprentice_parent_id", -1)
 	apprentice_job = data.get("apprentice_job", "")
 	adult_transitioned = data.get("adult_transitioned", false)
+	is_slave = data.get("is_slave", false)
+	slave_origin_village_id = data.get("slave_origin_village_id", -1)
 	production_progress = data.get("production_progress", 0.0)
 	production_time = data.get("production_time", 0.0)
 	production_unit = data.get("production_unit", "")

@@ -639,6 +639,34 @@ func ignores_trespass(village: VillageManager.Village) -> bool:
 		return false
 	return village.has_law("open_borders")
 
+func allows_slavery(village: VillageManager.Village) -> bool:
+	if village == null:
+		return false
+	return village.has_law("slavery")
+
+func get_slave_job_options(village: VillageManager.Village) -> Array:
+	var options: Array = ["gatherer", "worker"]
+	if village and village.has_skill("farming"):
+		options.append("farmer")
+	return options
+
+func pick_slave_job(village: VillageManager.Village) -> String:
+	if village == null:
+		return "worker"
+	var jobs := get_node_or_null("/root/JobManager")
+	var options: Array = get_slave_job_options(village)
+	var food: int = int(village.stockpile.get("food", 0))
+	var wood: int = int(village.stockpile.get("wood", 0))
+	if food < 6 and "farmer" in options:
+		return "farmer"
+	if wood < 6 and "gatherer" in options:
+		return "gatherer"
+	if jobs:
+		for job_id in options:
+			if jobs.is_job_available(village, str(job_id)):
+				return str(job_id)
+	return str(options[0])
+
 func has_closed_borders(village: VillageManager.Village) -> bool:
 	if village == null:
 		return false

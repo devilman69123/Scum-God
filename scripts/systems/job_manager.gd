@@ -196,6 +196,8 @@ func _balance_one_village(village: VillageManager.Village, village_manager: Vill
 			continue
 		if entity.job in ["raider", "kidnapper"]:
 			continue
+		if entity.is_slave:
+			continue
 		var life := get_node_or_null("/root/LifeManager")
 		if life and life.is_child(entity):
 			continue
@@ -227,6 +229,8 @@ func _balance_one_village(village: VillageManager.Village, village_manager: Vill
 	for entity in members:
 		if entity.job in ["raider", "kidnapper", "leader"]:
 			continue
+		if entity.is_slave:
+			continue
 		var life := get_node_or_null("/root/LifeManager")
 		if life and life.is_child(entity):
 			continue
@@ -251,6 +255,8 @@ func _balance_one_village(village: VillageManager.Village, village_manager: Vill
 
 	for entity in members:
 		if entity.job in ["raider", "kidnapper", "leader"]:
+			continue
+		if entity.is_slave:
 			continue
 		var life := get_node_or_null("/root/LifeManager")
 		if life and life.is_child(entity):

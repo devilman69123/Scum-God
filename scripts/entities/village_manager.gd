@@ -186,6 +186,8 @@ func pick_leader(village_id: int) -> int:
 		var entity: SimEntity = spawn_manager.get_entities()[member_id]
 		if not entity.is_human() or not entity.alive:
 			continue
+		if entity.is_slave:
+			continue
 		var life := get_node_or_null("/root/LifeManager")
 		if life and life.is_child(entity):
 			continue

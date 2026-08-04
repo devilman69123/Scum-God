@@ -344,10 +344,44 @@ func _build_politics_tab(village: VillageManager.Village) -> void:
 			detail.add_theme_color_override("font_color", WorldboxTheme.TEXT_CREAM)
 			_content.add_child(detail)
 
+	_add_section("Labor Policy")
+	_add_label("Enslave border intruders and raid prisoners to perform basic village labor.")
+	var slavery_def: Dictionary = {}
+	for entry in civ.config.get("laws", []):
+		if entry.get("id", "") == "slavery":
+			slavery_def = entry
+			break
+	var slavery_row := HBoxContainer.new()
+	_content.add_child(slavery_row)
+	var slavery_cb := CheckBox.new()
+	slavery_cb.text = slavery_def.get("name", "Slavery")
+	slavery_cb.set_block_signals(true)
+	slavery_cb.button_pressed = village.has_law("slavery")
+	slavery_cb.set_block_signals(false)
+	slavery_cb.toggled.connect(func(on: bool):
+		EditorAPI.set_village_law(_village_id, "slavery", on)
+		_refresh()
+	)
+	slavery_row.add_child(slavery_cb)
+	if slavery_def.has("description"):
+		var slavery_detail := Label.new()
+		slavery_detail.text = str(slavery_def.get("description", ""))
+		slavery_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		slavery_detail.add_theme_color_override("font_color", WorldboxTheme.TEXT_CREAM)
+		_content.add_child(slavery_detail)
+	if village.has_law("slavery"):
+		var slave_count := 0
+		if village_manager and village_manager.spawn_manager:
+			for id in village_manager.spawn_manager.get_entities():
+				var member: SimEntity = village_manager.spawn_manager.get_entities()[id]
+				if member.is_human() and member.alive and member.village_id == village.id and member.is_slave:
+					slave_count += 1
+		_add_label("Active slaves: %d" % slave_count)
+
 	_add_section("Other Laws")
 	for entry in civ.config.get("laws", []):
 		var law_id: String = entry.get("id", "")
-		if law_id in border_laws:
+		if law_id in border_laws or law_id == "slavery":
 			continue
 		var row := HBoxContainer.new()
 		_content.add_child(row)

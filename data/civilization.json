@@ -21,6 +21,7 @@
     {"id": "communal_stores", "name": "Communal Stores", "description": "Farmers deposit extra food to the stockpile."},
     {"id": "open_borders", "name": "Open Borders", "description": "Foreigners may cross territory without grudges."},
     {"id": "closed_borders", "name": "Closed Borders", "description": "Foreign villagers are turned away unless raiding or at war."},
+    {"id": "slavery", "name": "Slavery", "description": "Capture border intruders and raid prisoners for forced labor."},
     {"id": "war_ban", "name": "War Ban", "description": "This village will not launch raids."},
     {"id": "tithe", "name": "Tithe", "description": "Faith grows faster as the village prospers."}
   ],

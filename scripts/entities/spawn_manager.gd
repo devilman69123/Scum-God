@@ -24,6 +24,7 @@ var _village_ai_accum: int = 0
 var _job_balance_accum: int = 0
 var _life_repro_accum: int = 0
 var _active_raids: Dictionary = {}
+var _enslave_attempt_cooldowns: Dictionary = {}
 var _spatial_grid = SpatialGridScript.new()
 var _human_count: int = 0
 var _needs_redraw: bool = true
@@ -445,6 +446,8 @@ func _check_border_trespass() -> void:
 						entity.village_id, village, social, entity, _active_raids
 					):
 						break
+					if civ.allows_slavery(village):
+						_try_capture_intruder(vid, entity)
 					if social:
 						social.on_border_violation(entity.village_id, vid, sim_tick_count)
 					break
@@ -995,6 +998,9 @@ func _award_job_xp(entity: SimEntity, job_id: String) -> void:
 	jobs.award_job_xp(entity, job_id, amount)
 
 func _work_output_multiplier(entity: SimEntity, job_id: String = "") -> float:
+	if entity.is_slave:
+		var social := _social()
+		return float(social.config.get("slave_work_multiplier", 0.6)) if social else 0.6
 	var life := _life()
 	if life and life.is_child(entity):
 		return life.get_work_multiplier(entity)
@@ -1314,11 +1320,19 @@ func _pick_route_target(from_pos: Vector2, destination: Vector2) -> Vector2:
 	return destination
 
 func _do_guard_patrol_work(entity: SimEntity, dt: float) -> void:
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id) if village_manager else null
+	var civ := _civ()
+	if village and civ and civ.allows_slavery(village):
+		var intruder := _find_capturable_intruder(entity.village_id, entity.position)
+		if intruder:
+			_move_toward(entity, intruder.position, dt)
+			if entity.position.distance_to(intruder.position) < 5.0:
+				_try_capture_intruder(entity.village_id, intruder, true)
+			return
 	var outpost: SimEntity = _find_nearest_completed_building(entity.village_id, "guard_outpost", entity.position)
 	if outpost == null:
 		_do_patrol_work(entity, dt)
 		return
-	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
 	if village == null:
 		_do_patrol_work(entity, dt)
 		return
@@ -1581,25 +1595,138 @@ func _try_kidnap_prisoner(attacker_id: int, defender_id: int) -> void:
 	var defender: VillageManager.Village = village_manager.get_village(defender_id)
 	if defender == null:
 		return
+	var attacker: VillageManager.Village = village_manager.get_village(attacker_id)
+	var civ := _civ()
 	var pool: Array = []
 	for member_id in defender.member_ids:
 		if not entities.has(member_id):
 			continue
 		var victim: SimEntity = entities[member_id]
-		if victim.is_human() and victim.alive and victim.job != "raider":
+		if victim.is_human() and victim.alive and victim.job != "raider" and not victim.is_slave:
+			var life := _life()
+			if life and life.is_child(victim):
+				continue
 			pool.append(victim)
 	if pool.is_empty():
 		return
 	var captured: SimEntity = pool[randi() % pool.size()]
+	if civ and attacker and civ.allows_slavery(attacker):
+		_enslave_entity(captured, attacker_id, defender_id)
+		return
 	village_manager.remove_member(defender_id, captured.id)
 	village_manager.add_member(attacker_id, captured.id)
 	captured.job = ""
 	captured.raid_target_village_id = -1
 	var chronicle := get_node_or_null("/root/ChronicleManager")
+	if chronicle and attacker:
+		chronicle.log_custom("%s captured %s from %s." % [attacker.name, captured.display_name, defender.name])
+
+func _find_capturable_intruder(owner_village_id: int, from_pos: Vector2) -> SimEntity:
+	if village_manager == null:
+		return null
+	var owner: VillageManager.Village = village_manager.get_village(owner_village_id)
+	if owner == null:
+		return null
+	var social := _social()
+	var civ := _civ()
+	var radius: float = float(social.config.get("guard_capture_radius", 18.0)) if social else 18.0
+	var best: SimEntity = null
+	var best_dist := radius
+	for id in entities:
+		var entity: SimEntity = entities[id]
+		if not _is_capturable_intruder(entity, owner, civ, social):
+			continue
+		var dist := from_pos.distance_to(entity.position)
+		if dist < best_dist:
+			best_dist = dist
+			best = entity
+	return best
+
+func _is_capturable_intruder(
+	entity: SimEntity,
+	owner: VillageManager.Village,
+	civ: Node,
+	social: Node
+) -> bool:
+	if entity == null or not entity.is_human() or not entity.alive:
+		return false
+	if entity.is_slave or entity.village_id < 0:
+		return false
+	if entity.village_id == owner.id:
+		return false
+	if not owner.contains_point(entity.position):
+		return false
+	if civ == null or not civ.has_closed_borders(owner) or not civ.allows_slavery(owner):
+		return false
+	if civ.can_enter_territory(entity.village_id, owner, social, entity, _active_raids):
+		return false
+	var life := _life()
+	if life and life.is_child(entity):
+		return false
+	return true
+
+func _guard_near_position(owner_village_id: int, pos: Vector2) -> bool:
+	var social := _social()
+	var radius: float = float(social.config.get("guard_capture_radius", 18.0)) if social else 18.0
+	for id in entities:
+		var guard: SimEntity = entities[id]
+		if not guard.is_human() or not guard.alive or guard.village_id != owner_village_id:
+			continue
+		if guard.job not in ["soldier", "leader"]:
+			continue
+		if guard.position.distance_to(pos) <= radius:
+			return true
+	return false
+
+func _try_capture_intruder(owner_village_id: int, intruder: SimEntity, forced_by_guard: bool = false) -> bool:
+	if village_manager == null or intruder == null:
+		return false
+	var owner: VillageManager.Village = village_manager.get_village(owner_village_id)
+	var civ := _civ()
+	var social := _social()
+	if owner == null or civ == null or not _is_capturable_intruder(intruder, owner, civ, social):
+		return false
+	if _enslave_attempt_cooldowns.has(intruder.id):
+		var cooldown: int = int(social.config.get("enslavement_cooldown_ticks", 80)) if social else 80
+		if sim_tick_count - int(_enslave_attempt_cooldowns[intruder.id]) < cooldown:
+			return false
+	_enslave_attempt_cooldowns[intruder.id] = sim_tick_count
+	var capture_chance: float = 1.0 if forced_by_guard else float(social.config.get("intruder_capture_chance", 0.22))
+	if not forced_by_guard and not _guard_near_position(owner_village_id, intruder.position):
+		capture_chance *= 0.35
+	if randf() > capture_chance:
+		return false
+	return _enslave_entity(intruder, owner_village_id, intruder.village_id)
+
+func _enslave_entity(entity: SimEntity, owner_village_id: int, origin_village_id: int) -> bool:
+	if entity == null or village_manager == null or entity.is_slave:
+		return false
+	var owner: VillageManager.Village = village_manager.get_village(owner_village_id)
+	var civ := _civ()
+	if owner == null or civ == null or not civ.allows_slavery(owner):
+		return false
+	var old_village_id: int = entity.village_id
+	if old_village_id >= 0:
+		village_manager.remove_member(old_village_id, entity.id)
+	village_manager.add_member(owner_village_id, entity.id)
+	entity.village_id = owner_village_id
+	entity.is_slave = true
+	entity.slave_origin_village_id = origin_village_id
+	entity.raid_target_village_id = -1
+	entity.travel_target_village_id = -1
+	entity.job = civ.pick_slave_job(owner)
+	var social := _social()
+	if social and origin_village_id >= 0:
+		social.on_enslavement(origin_village_id, owner_village_id, sim_tick_count)
+	var chronicle := get_node_or_null("/root/ChronicleManager")
 	if chronicle:
-		var attacker: VillageManager.Village = village_manager.get_village(attacker_id)
-		if attacker:
-			chronicle.log_custom("%s captured %s from %s." % [attacker.name, captured.display_name, defender.name])
+		var origin_name: String = "the wilds"
+		if origin_village_id >= 0:
+			var origin: VillageManager.Village = village_manager.get_village(origin_village_id)
+			if origin:
+				origin_name = origin.name
+		chronicle.log_custom("%s enslaved %s from %s." % [owner.name, entity.display_name, origin_name])
+	return true
 
 func _balance_village_jobs() -> void:
 	var jobs := _jobs()
