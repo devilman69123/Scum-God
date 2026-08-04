@@ -282,6 +282,19 @@ func _build_village_tab() -> void:
 	_add_text_field_row("Mood", village.mood, func(v): EditorAPI.set_village_field(_village_id, "mood", v))
 	_add_field_row("Leader ID", village.leader_id, func(v): EditorAPI.set_village_field(_village_id, "leader_id", v), -1, 9999)
 
+	var auto_row := HBoxContainer.new()
+	_content.add_child(auto_row)
+	var auto_cb := CheckBox.new()
+	auto_cb.text = "Automatic (spends tech points)"
+	auto_cb.set_block_signals(true)
+	auto_cb.button_pressed = village.automatic
+	auto_cb.disabled = GameConfig.world_automatic
+	auto_cb.set_block_signals(false)
+	auto_cb.toggled.connect(func(on: bool): EditorAPI.set_village_automatic(_village_id, on))
+	auto_row.add_child(auto_cb)
+	if GameConfig.world_automatic:
+		_add_label("World automatic is enabled for all villages.")
+
 	var society := get_node_or_null("/root/SocietyManager")
 	if society:
 		_add_section("Society")

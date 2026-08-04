@@ -30,6 +30,7 @@ class Village:
 	var skills_unlocked: Array = []
 	var skills_researchable: Array = []
 	var tech_points: int = 0
+	var automatic: bool = true
 
 	func has_skill(skill_id: String) -> bool:
 		return skill_id in skills_unlocked
@@ -67,6 +68,7 @@ class Village:
 			"skills_researchable": skills_researchable,
 			"tech_unlocked": skills_unlocked,
 			"tech_points": tech_points,
+			"automatic": automatic,
 		}
 
 	func from_dict(data: Dictionary) -> void:
@@ -91,6 +93,7 @@ class Village:
 		skills_unlocked = data.get("skills_unlocked", data.get("tech_unlocked", []))
 		skills_researchable = data.get("skills_researchable", [])
 		tech_points = data.get("tech_points", 0)
+		automatic = data.get("automatic", true)
 
 	func contains_point(pos: Vector2) -> bool:
 		return pos.distance_to(center) <= territory_radius
@@ -363,6 +366,27 @@ func clear_raiders(village_id: int) -> void:
 				entity.raid_target_village_id = -1
 	villages[village_id].mood = "peaceful"
 
+func is_village_automatic(village: Village) -> bool:
+	if village == null:
+		return false
+	if GameConfig.world_automatic:
+		return true
+	return village.automatic
+
+func set_world_automatic(enabled: bool) -> void:
+	GameConfig.world_automatic = enabled
+	var bus := get_node_or_null("/root/EventBus")
+	if bus and bus.has_signal("world_automatic_changed"):
+		bus.world_automatic_changed.emit(enabled)
+
+func set_village_automatic(village_id: int, enabled: bool) -> void:
+	if not villages.has(village_id):
+		return
+	villages[village_id].automatic = enabled
+	var bus := get_node_or_null("/root/EventBus")
+	if bus and bus.has_signal("village_automatic_changed"):
+		bus.village_automatic_changed.emit(village_id, enabled)
+
 func serialize() -> Dictionary:
 	var village_list: Array = []
 	for id in villages:
@@ -370,11 +394,13 @@ func serialize() -> Dictionary:
 	return {
 		"next_village_id": next_village_id,
 		"villages": village_list,
+		"world_automatic": GameConfig.world_automatic,
 	}
 
 func deserialize(data: Dictionary) -> void:
 	villages.clear()
 	next_village_id = data.get("next_village_id", 0)
+	GameConfig.world_automatic = data.get("world_automatic", false)
 	for entry in data.get("villages", []):
 		var village := Village.new()
 		village.from_dict(entry)

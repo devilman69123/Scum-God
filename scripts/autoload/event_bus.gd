@@ -35,6 +35,8 @@ signal village_leader_changed(village_id: int, leader_id: int)
 signal trade_completed(village_a: int, village_b: int)
 signal tech_unlocked(village_id: int, tech_id: String)
 signal skill_unlocked(village_id: int, skill_id: String)
+signal village_automatic_changed(village_id: int, enabled: bool)
+signal world_automatic_changed(enabled: bool)
 signal disaster_triggered(disaster_id: String, village_id: int)
 
 # Save events

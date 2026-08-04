@@ -48,7 +48,7 @@ func _initialize() -> void:
 
 	village.tech_points = 20
 	civ._tick_tech(vm)
-	if village.skills_unlocked.is_empty():
+	if village.automatic and village.skills_unlocked.is_empty():
 		errors.append("Tech research should unlock at least one skill")
 
 	var village2: VillageManager.Village = vm.create_village(village.center + Vector2(70, 0))

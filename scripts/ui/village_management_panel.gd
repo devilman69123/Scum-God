@@ -12,6 +12,11 @@ var _summary_label: Label
 
 const TABS := ["Society", "Skills"]
 
+func _is_village_automatic(village: VillageManager.Village) -> bool:
+	if village_manager and village_manager.has_method("is_village_automatic"):
+		return village_manager.is_village_automatic(village)
+	return GameConfig.world_automatic or village.automatic
+
 func _ready() -> void:
 	visible = false
 	_build_shell()
@@ -20,6 +25,8 @@ func _ready() -> void:
 		bus.village_hq_clicked.connect(_on_village_hq_clicked)
 		bus.skill_unlocked.connect(_on_skill_changed)
 		bus.tech_unlocked.connect(_on_skill_changed)
+		bus.village_automatic_changed.connect(_on_autonomy_changed)
+		bus.world_automatic_changed.connect(_on_world_automatic_changed)
 		bus.game_loaded.connect(_on_game_loaded)
 
 func setup(vm: Node) -> void:
@@ -106,14 +113,19 @@ func _refresh() -> void:
 		return
 
 	_title_label.text = "🏛 %s" % village.name
-	_summary_label.text = "Food %d · Wood %d · Tech %d" % [
+	var mode_text := "Automatic" if _is_village_automatic(village) else "Manual"
+	if GameConfig.world_automatic:
+		mode_text = "Automatic (world)"
+	_summary_label.text = "Food %d · Wood %d · Tech %d · %s" % [
 		int(village.stockpile.get("food", 0)),
 		int(village.stockpile.get("wood", 0)),
 		village.tech_points,
+		mode_text,
 	]
 
 	match _active_tab:
 		0:
+			_build_autonomy_tab(village)
 			_build_society_tab(village)
 		1:
 			_build_skills_tab(village)
@@ -133,6 +145,36 @@ func _update_tab_styles() -> void:
 		WorldboxTheme.style_button(btn)
 		if i == _active_tab:
 			btn.add_theme_color_override("font_color", WorldboxTheme.TEXT_GOLD)
+
+func _on_autonomy_changed(village_id: int, _enabled: bool) -> void:
+	if visible and village_id == _village_id:
+		_refresh()
+
+func _on_world_automatic_changed(_enabled: bool) -> void:
+	if visible:
+		_refresh()
+
+func _build_autonomy_tab(village: VillageManager.Village) -> void:
+	_add_section("Autonomy")
+	var auto_row := HBoxContainer.new()
+	_content.add_child(auto_row)
+	var auto_cb := CheckBox.new()
+	auto_cb.text = "Automatic village"
+	auto_cb.set_block_signals(true)
+	auto_cb.button_pressed = village.automatic
+	auto_cb.disabled = GameConfig.world_automatic
+	auto_cb.set_block_signals(false)
+	auto_cb.toggled.connect(func(on: bool):
+		EditorAPI.set_village_automatic(_village_id, on)
+		_refresh()
+	)
+	auto_row.add_child(auto_cb)
+	if GameConfig.world_automatic:
+		_add_label("World automatic mode is on — all villages run themselves.")
+	elif village.automatic:
+		_add_label("This village spends tech points and researches skills on its own, guided by society priorities.")
+	else:
+		_add_label("Manual mode — you choose which skills to research in the Skills tab.")
 
 func _build_society_tab(village: VillageManager.Village) -> void:
 	var society := get_node_or_null("/root/SocietyManager")
@@ -191,15 +233,18 @@ func _build_skills_tab(village: VillageManager.Village) -> void:
 
 	_add_label("Tech points: %d" % village.tech_points)
 	_add_label("Unlocked: %d skills" % village.skills_unlocked.size())
+	var village_auto := _is_village_automatic(village)
+	if village_auto:
+		_add_label("Skills are researched automatically based on society priorities.")
 
 	for tree_entry in civ.get_trees():
 		var tree_id: String = tree_entry.get("id", "")
 		_add_section(tree_entry.get("name", tree_id))
 		_add_label(tree_entry.get("description", ""))
 		for skill_entry in civ.get_skills_by_tree(tree_id):
-			_build_skill_row(village, civ, skill_entry)
+			_build_skill_row(village, civ, skill_entry, village_auto)
 
-func _build_skill_row(village: VillageManager.Village, civ: Node, skill_entry: Dictionary) -> void:
+func _build_skill_row(village: VillageManager.Village, civ: Node, skill_entry: Dictionary, village_auto: bool = false) -> void:
 	var sid: String = skill_entry.get("id", "")
 	var row := HBoxContainer.new()
 	_content.add_child(row)
@@ -219,6 +264,17 @@ func _build_skill_row(village: VillageManager.Village, civ: Node, skill_entry: D
 		done.text = "✓"
 		done.add_theme_color_override("font_color", WorldboxTheme.TEXT_GOLD)
 		row.add_child(done)
+		return
+
+	if village_auto:
+		var pending := Label.new()
+		if civ.can_research(village, sid):
+			pending.text = "Queued"
+		elif not civ.prerequisites_met(village, sid):
+			pending.text = "Locked"
+		else:
+			pending.text = "—"
+		row.add_child(pending)
 		return
 
 	var research_btn := Button.new()

@@ -235,6 +235,18 @@ func set_village_priority(village_id: int, priority_key: String, value: float) -
 	else:
 		village.priorities[priority_key] = clampf(value, 0.0, 1.0)
 
+func set_village_automatic(village_id: int, enabled: bool) -> void:
+	var vm := _villages()
+	if vm and vm.has_method("set_village_automatic"):
+		vm.set_village_automatic(village_id, enabled)
+
+func set_world_automatic(enabled: bool) -> void:
+	var vm := _villages()
+	if vm and vm.has_method("set_world_automatic"):
+		vm.set_world_automatic(enabled)
+	else:
+		GameConfig.world_automatic = enabled
+
 func create_village_at(center: Vector2, name: String = "") -> int:
 	var vm := _villages()
 	if vm == null:

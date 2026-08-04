@@ -79,6 +79,7 @@ var draw_cull_margin_tiles: float = DRAW_CULL_MARGIN_TILES
 var use_globe_shader: bool = false
 var draw_territory_arcs: bool = DRAW_TERRITORY_ARCS
 var draw_need_bars: bool = DRAW_NEED_BARS
+var world_automatic: bool = false
 var is_mobile_profile: bool = false
 
 func _ready() -> void:

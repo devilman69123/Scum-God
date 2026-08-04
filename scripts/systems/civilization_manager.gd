@@ -295,22 +295,80 @@ func _tick_tech(village_manager: VillageManager) -> void:
 				village.tech_points += int(round(
 					researchers * society.get_research_multiplier(village) * 2.0
 				))
-		_try_research(village)
+		_try_research(village, village_manager)
 
-func _try_research(village: VillageManager.Village) -> void:
+func _is_village_automatic(village: VillageManager.Village, village_manager: VillageManager) -> bool:
+	if village_manager and village_manager.has_method("is_village_automatic"):
+		return village_manager.is_village_automatic(village)
+	if GameConfig.world_automatic:
+		return true
+	return village.automatic if village else false
+
+func _try_research(village: VillageManager.Village, village_manager: VillageManager = null) -> void:
+	if not _is_village_automatic(village, village_manager):
+		return
+	while true:
+		var pick: Dictionary = _pick_research_skill(village)
+		if pick.is_empty():
+			return
+		if not unlock_skill(village, pick.get("id", ""), true):
+			return
+
+func _pick_research_skill(village: VillageManager.Village) -> Dictionary:
 	var candidates: Array = []
 	for entry in get_skills():
 		var skill_id: String = entry.get("id", "")
 		if skill_id == "" or not can_research(village, skill_id):
 			continue
 		candidates.append(entry)
-	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return int(a.get("cost", 0)) < int(b.get("cost", 0))
-	)
 	if candidates.is_empty():
-		return
-	var pick: Dictionary = candidates[0]
-	unlock_skill(village, pick.get("id", ""), true)
+		return {}
+	var society := get_node_or_null("/root/SocietyManager")
+	if society:
+		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return _research_score(village, a, society) > _research_score(village, b, society)
+		)
+	else:
+		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a.get("cost", 0)) < int(b.get("cost", 0))
+		)
+	return candidates[0]
+
+func _research_score(village: VillageManager.Village, skill_entry: Dictionary, society: Node) -> float:
+	var score := 0.0
+	var tree_id: String = skill_entry.get("tree", "")
+	var skill_id: String = skill_entry.get("id", "")
+	var effects: Dictionary = skill_entry.get("effects", {})
+	match tree_id:
+		"knowledge":
+			score += society.get_priority(village, "farming") * 2.0
+			score += society.get_priority(village, "collecting")
+		"skill":
+			if effects.get("hunt_enabled", false) or skill_id == "hunting" or skill_id == "herding":
+				score += society.get_priority(village, "hunting") * 2.0
+			elif effects.get("farm_skill", 0):
+				score += society.get_priority(village, "farming") * 2.0
+			else:
+				score += society.get_priority(village, "collecting")
+		"tech":
+			score += society.get_priority(village, "building") * 1.5
+			score += society.get_priority(village, "researching")
+			if effects.get("food_storage_bonus", 0):
+				score += society.get_priority(village, "farming")
+		"ability":
+			if effects.get("trade_enabled", false) or skill_id.begins_with("trade"):
+				score += society.get_priority(village, "trading") * 2.0
+			elif effects.get("raid_enabled", false) or skill_id.begins_with("raid"):
+				score += society.get_priority(village, "raiding") * 2.0
+				score += society.get_priority(village, "soldiering")
+			elif skill_id.begins_with("diplomacy"):
+				score += society.get_priority(village, "trading")
+			elif skill_id.begins_with("build"):
+				score += society.get_priority(village, "building") * 2.0
+	if str(effects.get("unlock_crop", "")) != "":
+		score += society.get_priority(village, "farming") * 2.5
+	score -= float(skill_entry.get("cost", 0)) * 0.02
+	return score
 
 func _tick_trade(village_manager: VillageManager, sim_tick: int) -> void:
 	var social := get_node_or_null("/root/SocialManager")

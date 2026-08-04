@@ -51,6 +51,12 @@ func refresh() -> void:
 			if pri_summary != "":
 				lines.append("  Priorities: %s" % pri_summary)
 		lines.append("  Faith: %s (%.0f%%)" % [religion, village.faith * 100.0])
+		var auto_label := "Automatic"
+		if GameConfig.world_automatic:
+			auto_label = "Automatic (world)"
+		elif not village.automatic:
+			auto_label = "Manual"
+		lines.append("  Mode: %s" % auto_label)
 		lines.append("  Skills: %d pts, %d unlocked" % [village.tech_points, village.skills_unlocked.size()])
 		if village.skills_unlocked.size() > 0:
 			var by_tree: Dictionary = {}

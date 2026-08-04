@@ -12,6 +12,7 @@ const MAIN_ACTIONS := [
 	{"id": "load", "icon": "load"},
 	{"id": "chronicle", "icon": "chronicle"},
 	{"id": "diplomacy", "icon": "diplomacy"},
+	{"id": "auto", "icon": "auto"},
 	{"id": "editor", "icon": "editor"},
 ]
 
@@ -77,6 +78,7 @@ func _ready() -> void:
 	EventBus.radial_menu_requested.connect(_on_radial_menu_requested)
 	EventBus.game_loaded.connect(_on_game_loaded)
 	EventBus.village_hq_clicked.connect(_on_village_hq_clicked)
+	EventBus.world_automatic_changed.connect(_on_world_automatic_changed)
 
 	_setup_category_tabs()
 	_setup_time_buttons()
@@ -98,6 +100,7 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null, vm: Nod
 		editor_panel.setup(wm, sm, village_manager)
 	if village_management_panel and village_management_panel.has_method("setup"):
 		village_management_panel.setup(village_manager)
+	_update_world_automatic_label()
 	_selected_tool_index = gtm.current_tool_index
 	_sync_category_for_tool(_selected_tool_index)
 	_rebuild_power_grid()
@@ -110,6 +113,7 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null, vm: Nod
 	if not radial_menu.menu_closed.is_connected(_on_radial_menu_closed):
 		radial_menu.menu_closed.connect(_on_radial_menu_closed)
 	_update_brush_panel_visibility()
+	_update_auto_action_style()
 	apply_responsive_layout()
 
 func apply_responsive_layout() -> void:
@@ -345,6 +349,8 @@ func _on_main_action_pressed(action_id: String) -> void:
 				editor_panel.visible = false
 			if village_management_panel:
 				village_management_panel.visible = false
+		"auto":
+			_toggle_world_automatic()
 		"editor":
 			_toggle_editor()
 			chronicle_panel.visible = false
@@ -352,6 +358,29 @@ func _on_main_action_pressed(action_id: String) -> void:
 				diplomacy_panel.visible = false
 			if village_management_panel:
 				village_management_panel.visible = false
+
+func _toggle_world_automatic() -> void:
+	if village_manager and village_manager.has_method("set_world_automatic"):
+		village_manager.set_world_automatic(not GameConfig.world_automatic)
+	else:
+		GameConfig.world_automatic = not GameConfig.world_automatic
+		EventBus.world_automatic_changed.emit(GameConfig.world_automatic)
+	_update_world_automatic_label()
+
+func _on_world_automatic_changed(_enabled: bool) -> void:
+	_update_world_automatic_label()
+	_update_auto_action_style()
+
+func _update_world_automatic_label() -> void:
+	if GameConfig.world_automatic:
+		tool_label.text = "World: Automatic"
+	else:
+		tool_label.text = "World: Manual"
+
+func _update_auto_action_style() -> void:
+	for child in power_grid.get_children():
+		if child is TextureButton and child.name == "AutoBtn":
+			WorldboxTheme.style_icon_button(child, GameConfig.world_automatic)
 
 func _on_village_hq_clicked(village_id: int) -> void:
 	_open_village_management(village_id)
