@@ -11,6 +11,7 @@ const DATA_FILES: Array = [
 	"spawn_tables.json",
 	"biomes.json",
 	"skill_trees.json",
+	"society.json",
 ]
 
 func _ready() -> void:
@@ -64,6 +65,9 @@ func reload_game_data() -> void:
 	var disasters := get_node_or_null("/root/DisasterManager")
 	if disasters and disasters.has_method("apply_config"):
 		disasters.apply_config(load_json("disasters.json"))
+	var society := get_node_or_null("/root/SocietyManager")
+	if society and society.has_method("reload_config"):
+		society.reload_config()
 	var main := _main()
 	if main:
 		if main.spawn_manager and main.spawn_manager.has_method("reload_data_tables"):

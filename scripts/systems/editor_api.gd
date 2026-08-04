@@ -174,6 +174,8 @@ func set_village_field(village_id: int, field: String, value: Variant) -> bool:
 			if lid >= 0 and get_entity(lid) == null:
 				return false
 			village.leader_id = lid
+		"society_type":
+			set_village_society_type(village_id, str(value))
 		_: return false
 	return true
 
@@ -212,6 +214,26 @@ func set_village_skill_researchable(village_id: int, skill_id: String, enabled: 
 			village.skills_researchable.append(skill_id)
 	else:
 		village.skills_researchable.erase(skill_id)
+
+func set_village_society_type(village_id: int, type_id: String) -> void:
+	var village := get_village(village_id)
+	if village == null:
+		return
+	var society := get_node_or_null("/root/SocietyManager")
+	if society:
+		society.set_society_type(village, type_id)
+	else:
+		village.society_type = type_id
+
+func set_village_priority(village_id: int, priority_key: String, value: float) -> void:
+	var village := get_village(village_id)
+	if village == null:
+		return
+	var society := get_node_or_null("/root/SocietyManager")
+	if society:
+		society.set_priority(village, priority_key, value)
+	else:
+		village.priorities[priority_key] = clampf(value, 0.0, 1.0)
 
 func create_village_at(center: Vector2, name: String = "") -> int:
 	var vm := _villages()

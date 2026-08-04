@@ -1,0 +1,220 @@
+{
+  "priority_keys": [
+    "farming",
+    "hunting",
+    "building",
+    "soldiering",
+    "trading",
+    "researching",
+    "collecting",
+    "raiding",
+    "kidnapping"
+  ],
+  "default_society_type": "balanced",
+  "society_types": [
+    {
+      "id": "balanced",
+      "name": "Balanced",
+      "description": "Generalists with no strong focus.",
+      "traits": {"peaceful": false, "aggressive": false},
+      "priorities": {
+        "farming": 0.55,
+        "hunting": 0.35,
+        "building": 0.4,
+        "soldiering": 0.25,
+        "trading": 0.3,
+        "researching": 0.35,
+        "collecting": 0.45,
+        "raiding": 0.2,
+        "kidnapping": 0.05
+      }
+    },
+    {
+      "id": "peaceful",
+      "name": "Peaceful",
+      "description": "Avoids raids and conflict.",
+      "traits": {"peaceful": true, "aggressive": false},
+      "priorities": {
+        "farming": 0.85,
+        "hunting": 0.2,
+        "building": 0.65,
+        "soldiering": 0.05,
+        "trading": 0.55,
+        "researching": 0.5,
+        "collecting": 0.6,
+        "raiding": 0.0,
+        "kidnapping": 0.0
+      }
+    },
+    {
+      "id": "aggressive",
+      "name": "Aggressive",
+      "description": "Raid-happy warriors.",
+      "traits": {"peaceful": false, "aggressive": true},
+      "priorities": {
+        "farming": 0.35,
+        "hunting": 0.45,
+        "building": 0.25,
+        "soldiering": 0.9,
+        "trading": 0.1,
+        "researching": 0.15,
+        "collecting": 0.3,
+        "raiding": 0.95,
+        "kidnapping": 0.25
+      }
+    },
+    {
+      "id": "traders",
+      "name": "Traders",
+      "description": "Merchants who prefer deals over war.",
+      "traits": {"peaceful": false, "aggressive": false},
+      "priorities": {
+        "farming": 0.5,
+        "hunting": 0.2,
+        "building": 0.45,
+        "soldiering": 0.15,
+        "trading": 0.95,
+        "researching": 0.4,
+        "collecting": 0.55,
+        "raiding": 0.1,
+        "kidnapping": 0.0
+      }
+    },
+    {
+      "id": "hunters",
+      "name": "Hunters",
+      "description": "Live off the land and wild game.",
+      "traits": {"peaceful": false, "aggressive": false},
+      "priorities": {
+        "farming": 0.25,
+        "hunting": 0.95,
+        "building": 0.3,
+        "soldiering": 0.35,
+        "trading": 0.15,
+        "researching": 0.2,
+        "collecting": 0.7,
+        "raiding": 0.25,
+        "kidnapping": 0.05
+      }
+    },
+    {
+      "id": "builders",
+      "name": "Builders",
+      "description": "Expand settlements and infrastructure.",
+      "traits": {"peaceful": false, "aggressive": false},
+      "priorities": {
+        "farming": 0.45,
+        "hunting": 0.2,
+        "building": 0.95,
+        "soldiering": 0.2,
+        "trading": 0.25,
+        "researching": 0.3,
+        "collecting": 0.65,
+        "raiding": 0.1,
+        "kidnapping": 0.0
+      }
+    },
+    {
+      "id": "soldiers",
+      "name": "Soldiers",
+      "description": "Militaristic defenders and raiders.",
+      "traits": {"peaceful": false, "aggressive": true},
+      "priorities": {
+        "farming": 0.3,
+        "hunting": 0.35,
+        "building": 0.35,
+        "soldiering": 0.95,
+        "trading": 0.1,
+        "researching": 0.15,
+        "collecting": 0.25,
+        "raiding": 0.75,
+        "kidnapping": 0.15
+      }
+    },
+    {
+      "id": "researchers",
+      "name": "Researchers",
+      "description": "Scholars chasing knowledge and tech.",
+      "traits": {"peaceful": true, "aggressive": false},
+      "priorities": {
+        "farming": 0.5,
+        "hunting": 0.15,
+        "building": 0.4,
+        "soldiering": 0.05,
+        "trading": 0.35,
+        "researching": 0.95,
+        "collecting": 0.4,
+        "raiding": 0.05,
+        "kidnapping": 0.0
+      }
+    },
+    {
+      "id": "farmers",
+      "name": "Farmers",
+      "description": "Agrarian food producers.",
+      "traits": {"peaceful": true, "aggressive": false},
+      "priorities": {
+        "farming": 0.95,
+        "hunting": 0.15,
+        "building": 0.5,
+        "soldiering": 0.1,
+        "trading": 0.35,
+        "researching": 0.25,
+        "collecting": 0.45,
+        "raiding": 0.05,
+        "kidnapping": 0.0
+      }
+    },
+    {
+      "id": "collectors",
+      "name": "Collectors",
+      "description": "Foragers and wood gatherers.",
+      "traits": {"peaceful": false, "aggressive": false},
+      "priorities": {
+        "farming": 0.35,
+        "hunting": 0.4,
+        "building": 0.3,
+        "soldiering": 0.15,
+        "trading": 0.25,
+        "researching": 0.2,
+        "collecting": 0.95,
+        "raiding": 0.15,
+        "kidnapping": 0.05
+      }
+    },
+    {
+      "id": "pirates",
+      "name": "Pirates",
+      "description": "Sea-raiders who plunder supplies.",
+      "traits": {"peaceful": false, "aggressive": true},
+      "priorities": {
+        "farming": 0.2,
+        "hunting": 0.35,
+        "building": 0.15,
+        "soldiering": 0.8,
+        "trading": 0.2,
+        "researching": 0.1,
+        "collecting": 0.85,
+        "raiding": 0.95,
+        "kidnapping": 0.35
+      }
+    },
+    {
+      "id": "kidnappers",
+      "name": "Kidnappers",
+      "description": "Raid to capture people from rival tribes.",
+      "traits": {"peaceful": false, "aggressive": true},
+      "priorities": {
+        "farming": 0.25,
+        "hunting": 0.3,
+        "building": 0.2,
+        "soldiering": 0.75,
+        "trading": 0.05,
+        "researching": 0.1,
+        "collecting": 0.35,
+        "raiding": 0.85,
+        "kidnapping": 0.95
+      }
+    }
+  ]
+}

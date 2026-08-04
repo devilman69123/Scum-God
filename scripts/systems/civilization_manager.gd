@@ -280,6 +280,21 @@ func _tick_tech(village_manager: VillageManager) -> void:
 		var food_need: int = 8
 		var surplus: int = maxi(0, food - food_need)
 		village.tech_points += members * per_member + surplus * per_food
+		var society := get_node_or_null("/root/SocietyManager")
+		if society:
+			var researchers := 0
+			for member_id in village.member_ids:
+				if not village_manager.spawn_manager:
+					break
+				var entity_map: Dictionary = village_manager.spawn_manager.get_entities()
+				if entity_map.has(member_id):
+					var entity: SimEntity = entity_map[member_id]
+					if entity.job == "researcher":
+						researchers += 1
+			if researchers > 0:
+				village.tech_points += int(round(
+					researchers * society.get_research_multiplier(village) * 2.0
+				))
 		_try_research(village)
 
 func _try_research(village: VillageManager.Village) -> void:

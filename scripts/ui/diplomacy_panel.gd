@@ -26,6 +26,7 @@ func refresh() -> void:
 		return
 	var civ := get_node_or_null("/root/CivilizationManager")
 	var social := get_node_or_null("/root/SocialManager")
+	var society := get_node_or_null("/root/SocietyManager")
 	if civ == null or social == null:
 		diplomacy_text.text = "Diplomacy systems unavailable."
 		return
@@ -38,6 +39,17 @@ func refresh() -> void:
 		var religion: String = civ.get_religion_name(village.religion_id)
 		lines.append("[b]%s[/b]" % village.name)
 		lines.append("  Leader: %s" % (leader if leader != "" else "—"))
+		if society:
+			var society_name: String = society.get_type_name(village.society_type)
+			var disposition := ""
+			if society.is_peaceful(village):
+				disposition = " (peaceful)"
+			elif society.is_aggressive(village):
+				disposition = " (aggressive)"
+			lines.append("  Society: %s%s" % [society_name, disposition])
+			var pri_summary: String = society.summarize_priorities(village)
+			if pri_summary != "":
+				lines.append("  Priorities: %s" % pri_summary)
 		lines.append("  Faith: %s (%.0f%%)" % [religion, village.faith * 100.0])
 		lines.append("  Skills: %d pts, %d unlocked" % [village.tech_points, village.skills_unlocked.size()])
 		if village.skills_unlocked.size() > 0:

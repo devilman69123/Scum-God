@@ -21,6 +21,8 @@ class Village:
 	var territory_radius: float = 24.0
 	var color: Color = Color.WHITE
 	var mood: String = "peaceful"
+	var society_type: String = ""
+	var priorities: Dictionary = {}
 	var raid_cooldown_until_tick: int = 0
 	var religion_id: String = ""
 	var faith: float = 0.35
@@ -55,6 +57,8 @@ class Village:
 			"territory_radius": territory_radius,
 			"color": [color.r, color.g, color.b],
 			"mood": mood,
+			"society_type": society_type,
+			"priorities": priorities,
 			"raid_cooldown_until_tick": raid_cooldown_until_tick,
 			"religion_id": religion_id,
 			"faith": faith,
@@ -78,6 +82,8 @@ class Village:
 		var col: Array = data.get("color", [1, 1, 1])
 		color = Color(col[0], col[1], col[2])
 		mood = data.get("mood", "peaceful")
+		society_type = data.get("society_type", "")
+		priorities = data.get("priorities", {})
 		raid_cooldown_until_tick = data.get("raid_cooldown_until_tick", 0)
 		religion_id = data.get("religion_id", "")
 		faith = data.get("faith", 0.35)
@@ -113,6 +119,9 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 	var civ := _civ()
 	if civ:
 		civ.init_village(village, self)
+	var society := get_node_or_null("/root/SocietyManager")
+	if society and society.has_method("init_village"):
+		society.init_village(village)
 	pick_leader(village.id)
 	var chronicle := get_node_or_null("/root/ChronicleManager")
 	if chronicle:
@@ -328,7 +337,7 @@ func clear_raiders(village_id: int) -> void:
 	for member_id in villages[village_id].member_ids:
 		if spawn_manager.get_entities().has(member_id):
 			var entity: SimEntity = spawn_manager.get_entities()[member_id]
-			if entity.job == "raider":
+			if entity.job in ["raider", "kidnapper"]:
 				entity.job = ""
 				entity.raid_target_village_id = -1
 	villages[village_id].mood = "peaceful"
@@ -358,4 +367,7 @@ func deserialize(data: Dictionary) -> void:
 			var civ := _civ()
 			if civ:
 				civ.init_village(village, self)
+		var society := get_node_or_null("/root/SocietyManager")
+		if society and society.has_method("init_village") and village.society_type == "":
+			society.init_village(village)
 		villages[village.id] = village

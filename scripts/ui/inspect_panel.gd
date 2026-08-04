@@ -96,7 +96,17 @@ func _format_village_civ(village_id: int) -> String:
 	if civ == null:
 		return ""
 	var lines: Array = []
-	lines.append("\nFaith: %s (%.0f%%)" % [civ.get_religion_name(village.religion_id), village.faith * 100.0])
+	var society := get_node_or_null("/root/SocietyManager")
+	if society:
+		lines.append("\nSociety: %s" % society.get_type_name(village.society_type))
+		var summary: String = society.summarize_priorities(village)
+		if summary != "":
+			lines.append("Priorities: %s" % summary)
+		if society.is_peaceful(village):
+			lines.append("Disposition: Peaceful")
+		elif society.is_aggressive(village):
+			lines.append("Disposition: Aggressive")
+	lines.append("Faith: %s (%.0f%%)" % [civ.get_religion_name(village.religion_id), village.faith * 100.0])
 	if village.laws.size() > 0:
 		var law_names: Array = []
 		for law_id in village.laws:

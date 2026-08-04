@@ -282,6 +282,42 @@ func _build_village_tab() -> void:
 	_add_text_field_row("Mood", village.mood, func(v): EditorAPI.set_village_field(_village_id, "mood", v))
 	_add_field_row("Leader ID", village.leader_id, func(v): EditorAPI.set_village_field(_village_id, "leader_id", v), -1, 9999)
 
+	var society := get_node_or_null("/root/SocietyManager")
+	if society:
+		_add_section("Society")
+		var type_row := HBoxContainer.new()
+		_content.add_child(type_row)
+		var type_label := Label.new()
+		type_label.text = "Archetype"
+		type_row.add_child(type_label)
+		var type_pick := OptionButton.new()
+		var selected_idx := 0
+		for i in society.get_society_types().size():
+			var entry: Dictionary = society.get_society_types()[i]
+			var type_id: String = entry.get("id", "")
+			type_pick.add_item(entry.get("name", type_id), i)
+			type_pick.set_item_metadata(i, type_id)
+			if type_id == village.society_type:
+				selected_idx = i
+		type_pick.select(selected_idx)
+		type_pick.item_selected.connect(func(idx: int):
+			EditorAPI.set_village_society_type(_village_id, str(type_pick.get_item_metadata(idx)))
+			_refresh()
+		)
+		type_row.add_child(type_pick)
+		var type_def: Dictionary = society.get_type_def(village.society_type)
+		if type_def.has("description"):
+			_add_label(str(type_def.get("description", "")))
+		_add_section("Priorities")
+		for key in society.get_priority_keys():
+			var pri_val: float = society.get_priority(village, key)
+			_add_field_row(
+				key.capitalize(),
+				pri_val,
+				func(v, k = key): EditorAPI.set_village_priority(_village_id, k, v),
+				0.0, 1.0, 0.05
+			)
+
 	var civ := get_node_or_null("/root/CivilizationManager")
 	if civ:
 		_add_section("Religion")
