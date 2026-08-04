@@ -1,6 +1,7 @@
 extends Node2D
 
 const SpatialGridScript = preload("res://scripts/world/spatial_grid.gd")
+const PathSystemScript = preload("res://scripts/world/path_system.gd")
 
 var entities: Dictionary = {}
 var next_id: int = 0
@@ -352,6 +353,22 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 			if entity.village_id >= 0:
 				_do_boat_build_work(entity, dt)
 			return
+		"horse_train":
+			if entity.village_id >= 0:
+				_do_horse_train_work(entity, dt)
+			return
+		"cart_build":
+			if entity.village_id >= 0:
+				_do_cart_build_work(entity, dt)
+			return
+		"travel":
+			if entity.village_id >= 0:
+				_do_travel_work(entity, dt)
+			return
+		"guard_patrol":
+			if entity.village_id >= 0:
+				_do_guard_patrol_work(entity, dt)
+			return
 		"smith":
 			if entity.village_id >= 0:
 				_do_blacksmith_work(entity, dt)
@@ -366,7 +383,10 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 			return
 		"leader", "patrol":
 			if entity.village_id >= 0:
-				_do_patrol_work(entity, dt)
+				if entity.job == "soldier" and _village_has_building_type(entity.village_id, "guard_outpost"):
+					_do_guard_patrol_work(entity, dt)
+				else:
+					_do_patrol_work(entity, dt)
 			return
 		"beg":
 			_do_beggar_work(entity, dt)
@@ -484,6 +504,9 @@ func _try_resolve_raid(attacker_id: int, defender_id: int) -> void:
 	var attacker: VillageManager.Village = village_manager.get_village(attacker_id)
 	var defender: VillageManager.Village = village_manager.get_village(defender_id)
 	var max_steal: int = int(social.config.get("raid_food_steal_max", 5)) if social else 5
+	var defense: int = village_manager.get_defense_rating(defender_id) if village_manager else 0
+	if defense > 0:
+		max_steal = maxi(0, int(round(float(max_steal) * (1.0 - clampf(float(defense) * 0.12, 0.0, 0.7)))))
 	var stolen: int = village_manager.withdraw(defender_id, "food", max_steal)
 	if stolen > 0:
 		village_manager.deposit(attacker_id, "food", stolen)
@@ -500,6 +523,8 @@ func _try_resolve_raid(attacker_id: int, defender_id: int) -> void:
 	if social:
 		social.on_raid(attacker_id, defender_id, stolen)
 	var casualty_chance: float = float(social.config.get("raid_casualty_chance", 0.12)) if social else 0.12
+	if defense > 0:
+		casualty_chance *= maxf(0.35, 1.0 - float(defense) * 0.04)
 	if randf() < casualty_chance:
 		_raid_casualty(attacker_id, defender_id)
 	var cooldown: int = int(social.config.get("raid_cooldown_ticks", 300)) if social else 300
@@ -527,19 +552,114 @@ func _pick_wander_target(entity: SimEntity) -> Vector2:
 	for _attempt in 12:
 		var candidate := entity.position + Vector2(randf_range(-30, 30), randf_range(-30, 30))
 		if is_position_walkable(int(candidate.x), int(candidate.y)):
+			if _should_prefer_paths(entity):
+				var path_candidate := _find_nearby_path_tile(entity.position, 18)
+				if path_candidate != Vector2.INF and randf() < 0.65:
+					return path_candidate
 			return candidate
 	return entity.position
 
+func _should_prefer_paths(entity: SimEntity) -> bool:
+	if entity.job == "trader" or entity.uses_cart:
+		return true
+	if entity.village_id >= 0 and village_manager:
+		var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+		if village and village.has_skill("road_networks"):
+			return true
+	return false
+
+func _find_nearby_path_tile(origin: Vector2, radius: int) -> Vector2:
+	if world_manager == null:
+		return Vector2.INF
+	var best := Vector2.INF
+	var best_score := -1.0
+	var ox := int(origin.x)
+	var oy := int(origin.y)
+	for dy in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var wx := ox + dx
+			var wy := oy + dy
+			if not is_position_walkable(wx, wy):
+				continue
+			var tile: WorldTile = world_manager.get_world_data().get_tile(wx, wy)
+			var score := PathSystemScript.preference_bonus(tile)
+			if score > best_score:
+				best_score = score
+				best = Vector2(wx, wy)
+	return best
+
 func _move_toward(entity: SimEntity, target: Vector2, dt: float) -> void:
-	var dir := (target - entity.position).normalized()
-	var new_pos := entity.position + dir * entity.speed * dt
-	var wx := int(new_pos.x)
-	var wy := int(new_pos.y)
-	if is_position_walkable(wx, wy):
-		if new_pos != entity.position:
-			entity.position = new_pos
-			_spatial_grid.update_position(entity.id, entity.position)
-			_needs_redraw = true
+	var speed := _entity_move_speed(entity)
+	var best_pos := entity.position
+	var best_score := -INF
+	var dirs: Array = [
+		(target - entity.position).normalized(),
+		Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1),
+		Vector2(1, 1).normalized(), Vector2(-1, 1).normalized(),
+		Vector2(1, -1).normalized(), Vector2(-1, -1).normalized(),
+	]
+	for dir in dirs:
+		if dir == Vector2.ZERO:
+			continue
+		var candidate := entity.position + (dir as Vector2).normalized() * speed * dt
+		var wx := int(candidate.x)
+		var wy := int(candidate.y)
+		if not is_position_walkable(wx, wy):
+			continue
+		var toward := 1.0 - clampf(candidate.distance_to(target) / maxf(1.0, entity.position.distance_to(target)), 0.0, 1.0)
+		var tile: WorldTile = _get_tile(wx, wy)
+		var score := toward * 3.0 + PathSystemScript.preference_bonus(tile)
+		if score > best_score:
+			best_score = score
+			best_pos = candidate
+	if best_pos != entity.position:
+		entity.position = best_pos
+		_spatial_grid.update_position(entity.id, entity.position)
+		_needs_redraw = true
+		_wear_path_for_entity(entity, int(best_pos.x), int(best_pos.y))
+
+func _entity_move_speed(entity: SimEntity) -> float:
+	var speed := entity.speed
+	var tile: WorldTile = _get_tile(int(entity.position.x), int(entity.position.y))
+	speed *= PathSystemScript.speed_multiplier(tile)
+	if entity.uses_cart:
+		speed *= 1.0 + GameConfig.CART_SPEED_BONUS
+	elif entity.mount_trained:
+		speed *= 1.0 + GameConfig.HORSE_SPEED_BONUS
+	return speed
+
+func _get_tile(wx: int, wy: int) -> WorldTile:
+	if world_manager == null:
+		return null
+	return world_manager.get_world_data().get_tile(wx, wy)
+
+func _wear_path_for_entity(entity: SimEntity, wx: int, wy: int) -> void:
+	if world_manager == null:
+		return
+	var tile: WorldTile = _get_tile(wx, wy)
+	if tile == null:
+		return
+	var amount := GameConfig.PATH_WEAR_PER_STEP
+	if entity.job == "trader":
+		amount *= GameConfig.PATH_WEAR_TRADER_MULT
+	if entity.uses_cart:
+		amount *= GameConfig.PATH_WEAR_CART_MULT
+	var has_roads := false
+	if entity.village_id >= 0 and village_manager:
+		var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+		if village and village.has_skill("road_networks"):
+			has_roads = true
+	if PathSystemScript.wear(tile, amount, has_roads):
+		_mark_path_tile_dirty(wx, wy)
+
+func _mark_path_tile_dirty(wx: int, wy: int) -> void:
+	if world_manager == null:
+		return
+	var cx: int = int(wx / GameConfig.CHUNK_SIZE)
+	var cy: int = int(wy / GameConfig.CHUNK_SIZE)
+	var lx: int = wx % GameConfig.CHUNK_SIZE
+	var ly: int = wy % GameConfig.CHUNK_SIZE
+	EventBus.chunk_dirty.emit(cx, cy, lx, ly)
 
 func is_position_walkable(wx: int, wy: int) -> bool:
 	if world_manager == null:
@@ -963,6 +1083,182 @@ func _do_boat_build_work(entity: SimEntity, dt: float) -> void:
 	if chronicle:
 		chronicle.log_custom("%s launched a new fishing boat." % village.name)
 
+func spawn_horse(pos: Vector2, village_id: int = -1, trained: bool = false) -> SimEntity:
+	var horse := spawn_entity("HORSE", pos)
+	if horse:
+		horse.village_id = village_id
+		horse.mount_trained = trained
+	return horse
+
+func spawn_cart(pos: Vector2, village_id: int = -1) -> SimEntity:
+	var cart := spawn_entity("CART", pos)
+	if cart:
+		cart.village_id = village_id
+	return cart
+
+func _village_has_building_type(village_id: int, building_type: String) -> bool:
+	return _find_nearest_completed_building(village_id, building_type, Vector2.ZERO) != null
+
+func _village_trained_horse_count(village_id: int) -> int:
+	var count := 0
+	for id in entities:
+		var entity: SimEntity = entities[id]
+		if entity.is_horse() and entity.village_id == village_id and entity.alive and entity.mount_trained:
+			count += 1
+	return count
+
+func _village_cart_count(village_id: int) -> int:
+	var count := 0
+	for id in entities:
+		var entity: SimEntity = entities[id]
+		if entity.is_cart() and entity.village_id == village_id and entity.alive:
+			count += 1
+	return count
+
+func _do_horse_train_work(entity: SimEntity, dt: float) -> void:
+	var civ := _civ()
+	if civ == null or entity.village_id < 0:
+		_do_patrol_work(entity, dt)
+		return
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	if village == null or not civ.has_ability(village, "enables_rideable_horse"):
+		_do_patrol_work(entity, dt)
+		return
+	var ranch: SimEntity = _find_nearest_completed_building(entity.village_id, "horse_ranch", entity.position)
+	if ranch == null:
+		_do_patrol_work(entity, dt)
+		return
+	var untrained: SimEntity = _find_nearest_untrained_horse(entity.village_id, entity.position)
+	if untrained:
+		_move_toward(entity, untrained.position, dt)
+		if entity.position.distance_to(untrained.position) > 4.0:
+			return
+		untrained.production_progress += dt
+		if untrained.production_progress >= 12.0:
+			untrained.mount_trained = true
+			untrained.production_progress = 0.0
+			_award_job_xp(entity, "wrangler")
+		return
+	if not civ.can_produce_unit(village, "horse"):
+		_do_patrol_work(entity, dt)
+		return
+	_move_toward(entity, ranch.position, dt)
+	if entity.position.distance_to(ranch.position) > 7.0:
+		return
+	if int(village.stockpile.get("wood", 0)) < 3:
+		_do_gather_work(entity, dt)
+		return
+	var build_time: float = ranch.production_time
+	if build_time <= 0.0:
+		build_time = float(building_defs.get("horse_ranch", {}).get("unit_build_time", 50.0))
+	ranch.production_time = build_time
+	ranch.production_unit = "horse"
+	ranch.production_progress += dt
+	if ranch.production_progress < build_time:
+		return
+	ranch.production_progress = 0.0
+	village_manager.withdraw(entity.village_id, "wood", 3)
+	spawn_horse(ranch.position + Vector2(randf_range(-2, 2), randf_range(-2, 2)), entity.village_id, false)
+	_award_job_xp(entity, "wrangler")
+
+func _find_nearest_untrained_horse(village_id: int, from_pos: Vector2) -> SimEntity:
+	var best: SimEntity = null
+	var best_dist := INF
+	for id in entities:
+		var horse: SimEntity = entities[id]
+		if not horse.is_horse() or horse.village_id != village_id or not horse.alive or horse.mount_trained:
+			continue
+		var dist := from_pos.distance_to(horse.position)
+		if dist < best_dist:
+			best_dist = dist
+			best = horse
+	return best
+
+func _do_cart_build_work(entity: SimEntity, dt: float) -> void:
+	var civ := _civ()
+	if civ == null or entity.village_id < 0:
+		_do_builder_work(entity, dt)
+		return
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	if village == null or not civ.can_produce_unit(village, "cart"):
+		_do_builder_work(entity, dt)
+		return
+	if _village_trained_horse_count(entity.village_id) < 1:
+		_do_patrol_work(entity, dt)
+		return
+	var stables: SimEntity = _find_nearest_completed_building(entity.village_id, "stables", entity.position)
+	if stables == null:
+		_do_builder_work(entity, dt)
+		return
+	_move_toward(entity, stables.position, dt)
+	if entity.position.distance_to(stables.position) > 7.0:
+		return
+	if int(village.stockpile.get("wood", 0)) < 5:
+		_do_gather_work(entity, dt)
+		return
+	var build_time: float = stables.production_time
+	if build_time <= 0.0:
+		build_time = float(building_defs.get("stables", {}).get("unit_build_time", 40.0))
+	stables.production_time = build_time
+	stables.production_unit = "cart"
+	stables.production_progress += dt
+	if stables.production_progress < build_time:
+		return
+	stables.production_progress = 0.0
+	village_manager.withdraw(entity.village_id, "wood", 5)
+	spawn_cart(stables.position + Vector2(2, 0), entity.village_id)
+	_award_job_xp(entity, "stable_hand")
+
+func _do_travel_work(entity: SimEntity, dt: float) -> void:
+	var civ := _civ()
+	if civ == null or entity.village_id < 0 or village_manager == null:
+		_do_patrol_work(entity, dt)
+		return
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	if village == null or not village.has_skill("trade_1"):
+		_do_patrol_work(entity, dt)
+		return
+	if _village_cart_count(entity.village_id) > 0:
+		entity.uses_cart = true
+	if entity.travel_target_village_id < 0:
+		entity.travel_target_village_id = civ.find_trade_partner(entity.village_id, village_manager)
+		if entity.travel_target_village_id < 0:
+			_do_patrol_work(entity, dt)
+			return
+	var target_village: VillageManager.Village = village_manager.get_village(entity.travel_target_village_id)
+	if target_village == null:
+		entity.travel_target_village_id = -1
+		_do_patrol_work(entity, dt)
+		return
+	var route_target := _pick_route_target(entity.position, target_village.center)
+	_move_toward(entity, route_target, dt)
+	if entity.position.distance_to(target_village.center) > 10.0:
+		return
+	if civ.try_trade_between(entity.village_id, entity.travel_target_village_id, village_manager, sim_tick_count):
+		_award_job_xp(entity, "trader")
+	entity.travel_target_village_id = -1
+
+func _pick_route_target(from_pos: Vector2, destination: Vector2) -> Vector2:
+	var path_tile := _find_nearby_path_tile(from_pos, 24)
+	if path_tile != Vector2.INF and path_tile.distance_to(destination) < from_pos.distance_to(destination) + 8.0:
+		return path_tile
+	return destination
+
+func _do_guard_patrol_work(entity: SimEntity, dt: float) -> void:
+	var outpost: SimEntity = _find_nearest_completed_building(entity.village_id, "guard_outpost", entity.position)
+	if outpost == null:
+		_do_patrol_work(entity, dt)
+		return
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	if village == null:
+		_do_patrol_work(entity, dt)
+		return
+	var patrol_target := outpost.position if entity.position.distance_to(village.center) < entity.position.distance_to(outpost.position) else village.center
+	var path_near_outpost := _find_nearby_path_tile(outpost.position, int(building_defs.get("guard_outpost", {}).get("patrol_radius", 24)))
+	if path_near_outpost != Vector2.INF and randf() < 0.4:
+		patrol_target = path_near_outpost
+	_move_toward(entity, patrol_target, dt)
+
 func _find_nearest_incomplete_building(village_id: int, from_pos: Vector2) -> SimEntity:
 	var best: SimEntity = null
 	var best_dist := INF
@@ -1290,6 +1586,14 @@ func _apply_spawn_def(entity: SimEntity, def: Dictionary, type_name: String) -> 
 			entity.entity_type = SimEntity.EntityType.ANIMAL
 			entity.subtype = str(def.get("subtype", "fishing_boat"))
 			entity.display_name = def.get("name", "Boat")
+		"horse":
+			entity.entity_type = SimEntity.EntityType.ANIMAL
+			entity.subtype = str(def.get("subtype", "horse"))
+			entity.display_name = def.get("name", "Horse")
+		"cart":
+			entity.entity_type = SimEntity.EntityType.ANIMAL
+			entity.subtype = str(def.get("subtype", "horse_cart"))
+			entity.display_name = def.get("name", "Cart")
 		"food":
 			entity.entity_type = SimEntity.EntityType.FOOD
 			entity.display_name = def.get("name", "Food")

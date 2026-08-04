@@ -138,6 +138,26 @@
       "speed": 22.0
     },
     {
+      "type": "HORSE",
+      "name": "Horse",
+      "category": "horse",
+      "subtype": "horse",
+      "color": [0.62, 0.48, 0.34],
+      "size": 5,
+      "max_health": 50,
+      "speed": 58.0
+    },
+    {
+      "type": "CART",
+      "name": "Horse Cart",
+      "category": "cart",
+      "subtype": "horse_cart",
+      "color": [0.58, 0.42, 0.28],
+      "size": 7,
+      "max_health": 60,
+      "speed": 34.0
+    },
+    {
       "type": "ITEM",
       "name": "Item",
       "category": "item",

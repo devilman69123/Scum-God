@@ -53,6 +53,28 @@
       "unit_build_time": 45.0
     },
     {
+      "id": "horse_ranch",
+      "name": "Horse Ranch",
+      "color": [0.58, 0.48, 0.32],
+      "size": 16,
+      "build_cost": {"wood": 14},
+      "build_time": 30.0,
+      "job": "wrangler",
+      "produces_unit": "horse",
+      "unit_build_time": 50.0
+    },
+    {
+      "id": "stables",
+      "name": "Stables",
+      "color": [0.52, 0.4, 0.28],
+      "size": 14,
+      "build_cost": {"wood": 16},
+      "build_time": 28.0,
+      "job": "stable_hand",
+      "produces_unit": "cart",
+      "unit_build_time": 40.0
+    },
+    {
       "id": "workshop",
       "name": "Workshop",
       "color": [0.55, 0.42, 0.32],
@@ -69,7 +91,30 @@
       "size": 12,
       "build_cost": {"wood": 14},
       "build_time": 28.0,
-      "job": "soldier"
+      "job": "soldier",
+      "defense_value": 2
+    },
+    {
+      "id": "village_wall",
+      "name": "Village Wall",
+      "color": [0.45, 0.44, 0.42],
+      "size": 10,
+      "build_cost": {"wood": 8},
+      "build_time": 18.0,
+      "job": "soldier",
+      "defense_value": 3,
+      "blocks_movement": true
+    },
+    {
+      "id": "guard_outpost",
+      "name": "Guard Outpost",
+      "color": [0.48, 0.42, 0.36],
+      "size": 12,
+      "build_cost": {"wood": 12},
+      "build_time": 22.0,
+      "job": "soldier",
+      "defense_value": 4,
+      "patrol_radius": 24
     },
     {
       "id": "market",

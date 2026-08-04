@@ -252,9 +252,44 @@ func get_placeable_buildings() -> Array:
 func can_produce_unit(village: VillageManager.Village, unit_id: String) -> bool:
 	if village == null:
 		return false
-	if unit_id == "boat":
-		return has_ability(village, "enables_boat")
+	match unit_id:
+		"boat":
+			return has_ability(village, "enables_boat")
+		"horse":
+			return can_build(village, "horse_ranch")
+		"cart":
+			return has_ability(village, "enables_cart")
 	return false
+
+func find_trade_partner(village_id: int, village_manager: VillageManager) -> int:
+	var social := get_node_or_null("/root/SocialManager")
+	if social == null:
+		return -1
+	var min_relation: float = float(config.get("trade_min_relation", 0.25))
+	return _find_trade_partner(village_id, village_manager, social, min_relation)
+
+func try_trade_between(village_id: int, partner_id: int, village_manager: VillageManager, sim_tick: int) -> bool:
+	if village_manager == null or partner_id < 0:
+		return false
+	var food_amt: int = int(config.get("trade_food_amount", 3))
+	var wood_amt: int = int(config.get("trade_wood_amount", 2))
+	var key := "%d:%d" % [mini(village_id, partner_id), maxi(village_id, partner_id)]
+	if _trade_cooldowns.has(key) and sim_tick - int(_trade_cooldowns[key]) < int(config.get("trade_interval_ticks", 60)):
+		return false
+	if not _execute_trade(village_id, partner_id, village_manager, food_amt, wood_amt):
+		return false
+	_trade_cooldowns[key] = sim_tick
+	var social := get_node_or_null("/root/SocialManager")
+	if social:
+		var village: VillageManager.Village = village_manager.get_village(village_id)
+		var partner: VillageManager.Village = village_manager.get_village(partner_id)
+		var bonus: float = float(config.get("trade_relation_bonus", 0.05))
+		if village:
+			bonus += get_relation_bonus(village)
+		if partner:
+			bonus += get_relation_bonus(partner)
+		social.modify_relation(village_id, partner_id, bonus, "trade")
+	return true
 
 func has_ability(village: VillageManager.Village, ability_key: String) -> bool:
 	if village == null:
@@ -288,7 +323,18 @@ func unlock_skill(village: VillageManager.Village, skill_id: String, spend_point
 	var era := get_era_manager()
 	if era and era.has_method("award_skill_xp"):
 		era.award_skill_xp(village)
+	_apply_skill_effects(village, def)
 	return true
+
+func _apply_skill_effects(village: VillageManager.Village, skill_def: Dictionary) -> void:
+	var effects: Dictionary = skill_def.get("effects", {})
+	var territory_bonus: int = int(effects.get("territory_bonus", 0))
+	if territory_bonus > 0:
+		var social := get_node_or_null("/root/SocialManager")
+		var base_radius: float = 24.0
+		if social:
+			base_radius = float(social.config.get("territory_radius_base", 24))
+		village.territory_radius = maxf(village.territory_radius, base_radius + float(territory_bonus))
 
 func _apply_religion_to_neighbors(village: VillageManager.Village, village_manager: VillageManager) -> void:
 	var social := get_node_or_null("/root/SocialManager")

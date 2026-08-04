@@ -50,6 +50,22 @@ static func paint_tile(
 	if biome_registry.is_walkable(tile.biome_id):
 		_paint_land_shadow(image, px, py, size)
 
+	_paint_paths(image, px, py, tile)
+
+static func _paint_paths(image: Image, px: int, py: int, tile: WorldTile) -> void:
+	if tile.path_wear < GameConfig.PATH_DIRT_THRESHOLD and tile.road_level < 1:
+		return
+	var size := GameConfig.TILE_SIZE
+	var dirt := Color("#8a7048").lerp(Color("#6a5538"), 1.0 - tile.path_wear)
+	if tile.road_level >= 2:
+		dirt = Color("#7a7a78").lerp(Color("#9a9a98"), 0.5)
+	elif tile.road_level >= 1 or tile.path_wear >= GameConfig.PATH_DIRT_THRESHOLD:
+		dirt = Color("#8a7048").lerp(Color("#a08860"), tile.path_wear)
+	for ty in range(1, size - 1):
+		for tx in range(1, size - 1):
+			var existing := image.get_pixel(px + tx, py + ty)
+			image.set_pixel(px + tx, py + ty, existing.lerp(dirt, 0.55 if tile.road_level < 2 else 0.72))
+
 static func _tile_rng(wx: int, wy: int) -> int:
 	return (wx * 73856093) ^ (wy * 19349663)
 

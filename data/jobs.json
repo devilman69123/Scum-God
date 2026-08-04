@@ -11,6 +11,8 @@
     "gatherer",
     "fisher",
     "shipwright",
+    "wrangler",
+    "stable_hand",
     "hunter",
     "builder",
     "blacksmith",
@@ -27,6 +29,8 @@
     "gatherer": {"key": "collecting", "weight": 0.35},
     "fisher": {"key": "hunting", "weight": 0.22},
     "shipwright": {"key": "building", "weight": 0.12},
+    "wrangler": {"key": "farming", "weight": 0.12},
+    "stable_hand": {"key": "building", "weight": 0.1},
     "hunter": {"key": "hunting", "weight": 0.3},
     "builder": {"key": "building", "weight": 0.2},
     "blacksmith": {"key": "building", "weight": 0.08},
@@ -87,6 +91,21 @@
       "description": "Builds fishing boats at the boatyard."
     },
     {
+      "id": "wrangler",
+      "name": "Wrangler",
+      "work": "horse_train",
+      "required_skills": ["horse_breaking"],
+      "description": "Breaks and trains horses at the ranch."
+    },
+    {
+      "id": "stable_hand",
+      "name": "Stable Hand",
+      "work": "cart_build",
+      "required_skills": ["build_carts"],
+      "min_wood": 3,
+      "description": "Builds horse carts at the stables."
+    },
+    {
       "id": "hunter",
       "name": "Hunter",
       "work": "hunt",
@@ -133,9 +152,9 @@
     {
       "id": "trader",
       "name": "Trader",
-      "work": "patrol",
+      "work": "travel",
       "required_skills": ["trade_1"],
-      "description": "Handles commerce with other villages."
+      "description": "Travels trade routes between villages, wearing paths over time."
     },
     {
       "id": "beggar",

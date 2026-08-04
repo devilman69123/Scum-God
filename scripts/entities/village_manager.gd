@@ -426,6 +426,23 @@ func get_village(village_id: int) -> Village:
 		return villages[village_id]
 	return null
 
+func get_defense_rating(village_id: int) -> int:
+	var village := get_village(village_id)
+	if village == null or spawn_manager == null:
+		return 0
+	var rating := 0
+	var entity_map: Dictionary = spawn_manager.get_entities()
+	var defs: Dictionary = spawn_manager.get_building_defs() if spawn_manager.has_method("get_building_defs") else {}
+	for building_id in village.building_ids:
+		if not entity_map.has(building_id):
+			continue
+		var building: SimEntity = entity_map[building_id]
+		if not building.is_building() or not building.completed:
+			continue
+		var def: Dictionary = defs.get(building.building_type, {})
+		rating += int(def.get("defense_value", 0))
+	return rating
+
 func assign_job(village_id: int, entity_id: int, job: String, sm: Node) -> void:
 	if not villages.has(village_id):
 		return

@@ -16,7 +16,13 @@ static var _boatyard_pixels: Array
 static var _workshop_pixels: Array
 static var _tower_pixels: Array
 static var _market_pixels: Array
+static var _ranch_pixels: Array
+static var _stables_pixels: Array
+static var _wall_pixels: Array
+static var _outpost_pixels: Array
 static var _boat_pixels: Array
+static var _horse_pixels: Array
+static var _cart_pixels: Array
 static var _caches_ready: bool = false
 
 static func _ensure_caches() -> void:
@@ -94,10 +100,43 @@ static func _ensure_caches() -> void:
 		[Color("#9a7848"), Palette.BUILDING_DOOR, Palette.BUILDING_WINDOW, Palette.BUILDING_DOOR, Color("#9a7848")],
 		[Color("#9a7848"), Color("#9a7848"), Color("#9a7848"), Color("#9a7848"), Color("#9a7848")],
 	]
+	_ranch_pixels = [
+		[0, Color("#8a7048"), Color("#8a7048"), Color("#8a7048"), 0],
+		[Color("#8a7048"), Color("#a08860"), Color("#a08860"), Color("#8a7048"), Color("#8a7048")],
+		[Color("#6a5038"), Palette.BUILDING_DOOR, Color("#6a5038"), Palette.BUILDING_DOOR, Color("#6a5038")],
+		[Color("#6a5038"), Color("#6a5038"), Color("#6a5038"), Color("#6a5038"), Color("#6a5038")],
+	]
+	_stables_pixels = [
+		[0, Palette.BUILDING_ROOF, Palette.BUILDING_ROOF, Palette.BUILDING_ROOF, 0],
+		[Color("#7a6040"), Color("#7a6040"), Color("#7a6040"), Color("#7a6040"), Color("#7a6040")],
+		[Color("#7a6040"), Palette.BUILDING_DOOR, Palette.BUILDING_WINDOW, Palette.BUILDING_DOOR, Color("#7a6040")],
+		[Color("#6a5030"), Color("#6a5030"), Color("#6a5030"), Color("#6a5030"), Color("#6a5030")],
+	]
+	_wall_pixels = [
+		[Color("#6a6a68"), Color("#8a8a88"), Color("#8a8a88"), Color("#8a8a88"), Color("#6a6a68")],
+		[Color("#6a6a68"), Color("#8a8a88"), Color("#8a8a88"), Color("#8a8a88"), Color("#6a6a68")],
+		[Color("#6a6a68"), Color("#8a8a88"), Color("#8a8a88"), Color("#8a8a88"), Color("#6a6a68")],
+	]
+	_outpost_pixels = [
+		[0, Color("#7a7a78"), Color("#7a7a78"), 0, 0],
+		[Color("#7a7a78"), Color("#9a9a98"), Color("#9a9a98"), Color("#7a7a78"), 0],
+		[Color("#6a6a68"), Color("#6a6a68"), Palette.BUILDING_DOOR, Color("#6a6a68"), Color("#6a6a68")],
+		[Color("#6a6a68"), Color("#6a6a68"), Color("#6a6a68"), Color("#6a6a68"), Color("#6a6a68")],
+	]
 	_boat_pixels = [
 		[0, Color("#6a5038"), Color("#6a5038"), Color("#6a5038"), 0],
 		[Color("#6a5038"), Color("#8a6848"), Color("#8a6848"), Color("#6a5038"), Color("#6a5038")],
 		[0, Color("#4a7088"), Color("#4a7088"), Color("#4a7088"), 0],
+	]
+	_horse_pixels = [
+		[0, Color("#8a6848"), Color("#8a6848"), Color("#8a6848"), 0],
+		[Color("#8a6848"), Color("#a08058"), Color("#a08058"), Color("#8a6848"), Color("#8a6848")],
+		[0, Palette.OUTLINE, Palette.OUTLINE, Palette.OUTLINE, 0],
+	]
+	_cart_pixels = [
+		[0, Color("#6a5038"), Color("#8a6848"), Color("#6a5038"), 0],
+		[Color("#6a5038"), Color("#8a6848"), Color("#8a6848"), Color("#6a5038"), Color("#6a5038")],
+		[0, Palette.OUTLINE, Palette.OUTLINE, Palette.OUTLINE, 0],
 	]
 	_caches_ready = true
 
@@ -144,9 +183,14 @@ static func _draw_animal(canvas: CanvasItem, entity: SimEntity, pos: Vector2) ->
 	if entity.is_boat():
 		_draw_boat(canvas, pos)
 		return
+	if entity.is_cart():
+		_draw_cart(canvas, pos)
+		return
 	match entity.subtype:
 		"deer":
 			_draw_deer(canvas, pos)
+		"horse":
+			_draw_horse_sprite(canvas, pos)
 		"boar":
 			_draw_boar(canvas, pos)
 		"sheep":
@@ -232,6 +276,14 @@ static func _draw_boat(canvas: CanvasItem, pos: Vector2) -> void:
 	_ensure_caches()
 	_draw_pixel_sprite(canvas, pos, _boat_pixels, 1.4)
 
+static func _draw_cart(canvas: CanvasItem, pos: Vector2) -> void:
+	_ensure_caches()
+	_draw_pixel_sprite(canvas, pos, _cart_pixels, 1.5)
+
+static func _draw_horse_sprite(canvas: CanvasItem, pos: Vector2) -> void:
+	_ensure_caches()
+	_draw_pixel_sprite(canvas, pos, _horse_pixels, 1.3)
+
 static func _draw_building(canvas: CanvasItem, entity: SimEntity, pos: Vector2, flag_color: Color) -> void:
 	_ensure_caches()
 	var alpha := 0.55 if not entity.completed else 1.0
@@ -265,6 +317,18 @@ static func _draw_building(canvas: CanvasItem, entity: SimEntity, pos: Vector2, 
 		"market":
 			pixels = _tint_pixels(_market_pixels, entity.color, alpha)
 			scale = 1.8
+		"horse_ranch":
+			pixels = _tint_pixels(_ranch_pixels, entity.color, alpha)
+			scale = 1.8
+		"stables":
+			pixels = _tint_pixels(_stables_pixels, entity.color, alpha)
+			scale = 1.7
+		"village_wall":
+			pixels = _tint_pixels(_wall_pixels, entity.color, alpha)
+			scale = 1.3
+		"guard_outpost":
+			pixels = _tint_pixels(_outpost_pixels, entity.color, alpha)
+			scale = 1.5
 		_:
 			pixels = _tint_pixels(_hut_pixels, entity.color, alpha)
 			scale = 1.4

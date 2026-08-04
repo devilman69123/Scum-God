@@ -52,6 +52,18 @@ const FISH_COOLDOWN: float = 6.0
 const FISH_FOOD_YIELD: int = 1
 const BASE_FOOD_STORAGE: int = 10
 
+# Paths and roads
+const PATH_WEAR_PER_STEP: float = 0.012
+const PATH_WEAR_TRADER_MULT: float = 2.2
+const PATH_WEAR_CART_MULT: float = 3.0
+const PATH_DIRT_THRESHOLD: float = 0.22
+const PATH_ROAD_THRESHOLD: float = 0.62
+const PATH_SPEED_DIRT_BONUS: float = 0.18
+const PATH_SPEED_ROAD_BONUS: float = 0.38
+const PATH_CHOICE_BIAS: float = 2.4
+const HORSE_SPEED_BONUS: float = 0.45
+const CART_SPEED_BONUS: float = 0.25
+
 # Resources
 const TREE_WOOD_YIELD: int = 2
 const STARTER_WOOD: int = 4

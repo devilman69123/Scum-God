@@ -7,6 +7,8 @@ var temperature: float = 0.5
 var biome_id: String = "grassland"
 var fertility: float = 0.5
 var water_table: float = 0.0
+var path_wear: float = 0.0
+var road_level: int = 0
 
 func duplicate_tile() -> WorldTile:
 	var copy := WorldTile.new()
@@ -16,6 +18,8 @@ func duplicate_tile() -> WorldTile:
 	copy.biome_id = biome_id
 	copy.fertility = fertility
 	copy.water_table = water_table
+	copy.path_wear = path_wear
+	copy.road_level = road_level
 	return copy
 
 func to_dict() -> Dictionary:
@@ -26,6 +30,8 @@ func to_dict() -> Dictionary:
 		"biome_id": biome_id,
 		"fertility": fertility,
 		"water_table": water_table,
+		"path_wear": path_wear,
+		"road_level": road_level,
 	}
 
 func from_dict(data: Dictionary) -> void:
@@ -35,3 +41,5 @@ func from_dict(data: Dictionary) -> void:
 	biome_id = data.get("biome_id", "grassland")
 	fertility = data.get("fertility", 0.5)
 	water_table = data.get("water_table", 0.0)
+	path_wear = data.get("path_wear", 0.0)
+	road_level = int(data.get("road_level", 0))

@@ -41,6 +41,9 @@ var production_progress: float = 0.0
 var production_time: float = 0.0
 var production_unit: String = ""
 var occupants: Array = []
+var mount_trained: bool = false
+var travel_target_village_id: int = -1
+var uses_cart: bool = false
 
 # Rates from spawn table
 var hunger_rate: float = 0.02
@@ -75,6 +78,12 @@ func is_mobile() -> bool:
 
 func is_boat() -> bool:
 	return entity_type == EntityType.ANIMAL and subtype == "fishing_boat"
+
+func is_horse() -> bool:
+	return entity_type == EntityType.ANIMAL and subtype == "horse"
+
+func is_cart() -> bool:
+	return entity_type == EntityType.ANIMAL and subtype == "horse_cart"
 
 func get_world_pos() -> Vector2i:
 	return Vector2i(int(position.x), int(position.y))

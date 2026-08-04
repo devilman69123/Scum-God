@@ -231,6 +231,66 @@
       "effects": {"can_build": "market"}
     },
     {
+      "id": "build_horse_ranch",
+      "name": "Ranching",
+      "tree": "ability",
+      "era_level": 1,
+      "cost": 7,
+      "prerequisites": ["herding"],
+      "description": "Tribe may build horse ranches.",
+      "effects": {"can_build": "horse_ranch"}
+    },
+    {
+      "id": "horse_breaking",
+      "name": "Horse Breaking",
+      "tree": "skill",
+      "era_level": 1,
+      "cost": 6,
+      "prerequisites": ["herding", "build_horse_ranch"],
+      "description": "Wranglers can break horses for riding.",
+      "effects": {"enables_rideable_horse": true}
+    },
+    {
+      "id": "build_stables",
+      "name": "Stable Construction",
+      "tree": "ability",
+      "era_level": 2,
+      "cost": 8,
+      "prerequisites": ["horse_breaking", "build_horse_ranch"],
+      "description": "Tribe may build stables for carts and mounts.",
+      "effects": {"can_build": "stables"}
+    },
+    {
+      "id": "build_carts",
+      "name": "Cartwrighting",
+      "tree": "ability",
+      "era_level": 2,
+      "cost": 7,
+      "prerequisites": ["build_stables"],
+      "description": "Stable hands can build horse carts.",
+      "effects": {"enables_cart": true}
+    },
+    {
+      "id": "build_village_walls",
+      "name": "Fortified Walls",
+      "tree": "ability",
+      "era_level": 3,
+      "cost": 10,
+      "prerequisites": ["storage_1", "iron_weapons"],
+      "description": "Tribe may construct defensive wall segments.",
+      "effects": {"can_build": "village_wall"}
+    },
+    {
+      "id": "build_guard_outpost",
+      "name": "Border Outposts",
+      "tree": "ability",
+      "era_level": 3,
+      "cost": 9,
+      "prerequisites": ["build_watchtower", "road_networks"],
+      "description": "Tribe may build guard outposts along trade routes.",
+      "effects": {"can_build": "guard_outpost"}
+    },
+    {
       "id": "raid_warfare",
       "name": "Raid Tactics",
       "tree": "ability",
