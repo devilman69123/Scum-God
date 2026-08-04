@@ -9,6 +9,7 @@
     "leader",
     "farmer",
     "gatherer",
+    "fisher",
     "hunter",
     "builder",
     "blacksmith",
@@ -23,6 +24,7 @@
   "priority_scale": {
     "farmer": {"key": "farming", "weight": 0.4},
     "gatherer": {"key": "collecting", "weight": 0.35},
+    "fisher": {"key": "hunting", "weight": 0.22},
     "hunter": {"key": "hunting", "weight": 0.3},
     "builder": {"key": "building", "weight": 0.2},
     "blacksmith": {"key": "building", "weight": 0.08},
@@ -66,6 +68,13 @@
       "work": "gather",
       "required_skills": ["foraging"],
       "description": "Forages food and gathers wood."
+    },
+    {
+      "id": "fisher",
+      "name": "Fisher",
+      "work": "fish",
+      "required_skills": ["fishing"],
+      "description": "Catches fish along rivers and shores."
     },
     {
       "id": "hunter",

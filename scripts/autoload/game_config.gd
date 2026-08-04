@@ -48,6 +48,8 @@ const SAVE_VERSION: String = "0.7.0"
 # Farming
 const FARM_COOLDOWN: float = 8.0
 const FARM_STOCKPILE_YIELD: int = 1
+const FISH_COOLDOWN: float = 6.0
+const FISH_FOOD_YIELD: int = 1
 const BASE_FOOD_STORAGE: int = 10
 
 # Resources

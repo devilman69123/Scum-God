@@ -140,6 +140,8 @@ func get_job_targets(village: VillageManager.Village, member_count: int) -> Dict
 	var food: int = int(village.stockpile.get("food", 0))
 	if food < 6 and is_job_available(village, "gatherer"):
 		targets["gatherer"] = maxi(int(targets.get("gatherer", 0)), 1)
+	if is_job_available(village, "fisher"):
+		targets["fisher"] = maxi(int(targets.get("fisher", 0)), 1)
 	if food < 4 and is_job_available(village, "farmer"):
 		targets["farmer"] = maxi(int(targets.get("farmer", 0)), 1)
 	if is_job_available(village, "farmer"):

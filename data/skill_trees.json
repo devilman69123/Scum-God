@@ -5,9 +5,9 @@
     {"id": "ability", "name": "Abilities", "description": "What the tribe is allowed to do."},
     {"id": "knowledge", "name": "Knowledge", "description": "Crops, resources, and specialized know-how."}
   ],
-  "starting_skills": ["foraging", "farming", "crop_wheat", "raid_warfare"],
+  "starting_skills": ["foraging", "farming", "fishing", "crop_wheat", "raid_warfare"],
   "default_researchable": [
-    "foraging", "hunting", "farming", "crop_wheat", "raid_warfare"
+    "foraging", "hunting", "farming", "fishing", "crop_wheat", "raid_warfare"
   ],
   "skills": [
     {
@@ -29,6 +29,16 @@
       "prerequisites": ["foraging"],
       "description": "Track and hunt wild animals.",
       "effects": {"hunt_enabled": true}
+    },
+    {
+      "id": "fishing",
+      "name": "Fishing",
+      "tree": "skill",
+      "era_level": 0,
+      "cost": 3,
+      "prerequisites": ["foraging"],
+      "description": "Catch fish from rivers, lakes, and shores.",
+      "effects": {"fish_enabled": true}
     },
     {
       "id": "farming",

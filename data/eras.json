@@ -12,7 +12,7 @@
       "description": "Hunter-gatherers at the dawn of civilization.",
       "xp_required": 0,
       "unlock_skills": [
-        "foraging", "hunting", "farming", "crop_wheat", "raid_warfare"
+        "foraging", "hunting", "farming", "fishing", "crop_wheat", "raid_warfare"
       ]
     },
     {

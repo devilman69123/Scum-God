@@ -16,6 +16,7 @@ var paused: bool = false
 var sim_speed: float = 1.0
 var sim_speed_index: int = 1
 var farm_cooldowns: Dictionary = {}
+var fish_cooldowns: Dictionary = {}
 var cleanup_timer: float = 0.0
 var _founding_tick_accum: int = 0
 var _village_ai_accum: int = 0
@@ -279,6 +280,8 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 				if withdrawn > 0:
 					entity.hunger = maxf(entity.hunger - 0.4, 0.0)
 					return
+		if _can_village_fish(entity.village_id) and _try_fish_personal(entity, dt):
+			return
 
 	if entity.village_id >= 0 and village_manager and entity.hunger < 0.6:
 		var home_village: VillageManager.Village = village_manager.get_village(entity.village_id)
@@ -337,6 +340,9 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 			return
 		"gather":
 			_do_gather_work(entity, dt)
+			return
+		"fish":
+			_do_fish_work(entity, dt)
 			return
 		"build":
 			if entity.village_id >= 0:
@@ -594,7 +600,7 @@ func _find_nearest_tree(entity: SimEntity) -> int:
 func _find_nearest_water(entity: SimEntity) -> Vector2:
 	if world_manager == null:
 		return Vector2.INF
-	var best := Vector2.INF
+	var best: Vector2 = Vector2.INF
 	var best_dist := INF
 	var search_radius := GameConfig.water_search_radius
 	var ex := int(entity.position.x)
@@ -614,6 +620,100 @@ func _find_nearest_water(entity: SimEntity) -> Vector2:
 					best_dist = dist
 					best = Vector2(wx, wy)
 	return best
+
+func _is_water_biome(biome_id: String) -> bool:
+	return biome_id in ["shallow_water", "deep_ocean", "beach"]
+
+func _has_adjacent_water(wx: int, wy: int) -> bool:
+	if world_manager == null:
+		return false
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if dx == 0 and dy == 0:
+				continue
+			var tile: WorldTile = world_manager.get_world_data().get_tile(wx + dx, wy + dy)
+			if tile != null and _is_water_biome(tile.biome_id):
+				return true
+	return false
+
+func _find_nearest_fishing_spot(entity: SimEntity) -> Vector2:
+	if world_manager == null:
+		return Vector2.INF
+	var best: Vector2 = Vector2.INF
+	var best_dist := INF
+	var search_radius := GameConfig.water_search_radius
+	var ex := int(entity.position.x)
+	var ey := int(entity.position.y)
+	for dy in range(-search_radius, search_radius + 1):
+		for dx in range(-search_radius, search_radius + 1):
+			var wx := ex + dx
+			var wy := ey + dy
+			if not is_position_walkable(wx, wy):
+				continue
+			if not _has_adjacent_water(wx, wy):
+				continue
+			var dist := entity.position.distance_to(Vector2(wx, wy))
+			if dist < best_dist:
+				best_dist = dist
+				best = Vector2(wx, wy)
+	return best
+
+func _can_village_fish(village_id: int) -> bool:
+	if village_id < 0 or village_manager == null:
+		return false
+	var village: VillageManager.Village = village_manager.get_village(village_id)
+	if village == null:
+		return false
+	return village.has_skill("fishing")
+
+func _fish_cooldown_ready(entity_id: int) -> bool:
+	var cooldown_ticks: int = int(GameConfig.FISH_COOLDOWN * GameConfig.sim_tick_rate)
+	var last_tick: int = fish_cooldowns.get(entity_id, -cooldown_ticks)
+	return sim_tick_count - last_tick >= cooldown_ticks
+
+func _mark_fish_cooldown(entity_id: int) -> void:
+	fish_cooldowns[entity_id] = sim_tick_count
+
+func _fish_yield(entity: SimEntity, job_id: String = "fisher") -> int:
+	var jobs := _jobs()
+	var amount: int = GameConfig.FISH_FOOD_YIELD
+	if jobs:
+		amount = maxi(1, int(round(float(amount) * jobs.get_level_multiplier(entity, job_id))))
+	return amount
+
+func _try_fish_personal(entity: SimEntity, dt: float) -> bool:
+	var spot: Vector2 = _find_nearest_fishing_spot(entity)
+	if spot == Vector2.INF:
+		return false
+	_move_toward(entity, spot, dt)
+	if entity.position.distance_to(spot) > 3.5:
+		return true
+	if not _fish_cooldown_ready(entity.id):
+		return true
+	entity.hunger = maxf(entity.hunger - 0.4, 0.0)
+	_mark_fish_cooldown(entity.id)
+	_award_job_xp(entity, "fisher")
+	return true
+
+func _do_fish_work(entity: SimEntity, dt: float) -> void:
+	if not _can_village_fish(entity.village_id):
+		_ai_wander_only(entity, dt)
+		return
+	var spot: Vector2 = _find_nearest_fishing_spot(entity)
+	if spot == Vector2.INF:
+		_ai_wander_only(entity, dt)
+		return
+	_move_toward(entity, spot, dt)
+	if entity.position.distance_to(spot) > 3.5:
+		return
+	if not _fish_cooldown_ready(entity.id):
+		return
+	if village_manager == null or entity.village_id < 0:
+		return
+	var added: int = village_manager.deposit(entity.village_id, "food", _fish_yield(entity, "fisher"))
+	if added > 0:
+		_mark_fish_cooldown(entity.id)
+		_award_job_xp(entity, "fisher")
 
 func _find_nearest_shelter(entity: SimEntity) -> int:
 	return _spatial_grid.query_nearest_id(
@@ -757,6 +857,9 @@ func _do_gather_work(entity: SimEntity, dt: float) -> void:
 		return
 	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
 	var prefer_wood := int(village.stockpile.get("wood", 0)) < int(village.stockpile.get("food", 0))
+	if not prefer_wood and _can_village_fish(entity.village_id) and _find_nearest_fishing_spot(entity) != Vector2.INF:
+		_do_fish_work(entity, dt)
+		return
 	if prefer_wood:
 		if _try_woodcut(entity, dt):
 			return
@@ -859,7 +962,7 @@ func _do_mine_work(entity: SimEntity, dt: float) -> void:
 func _find_mining_spot(entity: SimEntity) -> Vector2:
 	if world_manager == null:
 		return Vector2.INF
-	var best := Vector2.INF
+	var best: Vector2 = Vector2.INF
 	var best_dist := INF
 	var ex := int(entity.position.x)
 	var ey := int(entity.position.y)
