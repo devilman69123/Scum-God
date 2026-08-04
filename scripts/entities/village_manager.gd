@@ -34,6 +34,7 @@ class Village:
 	var automatic: bool = true
 	var era_id: String = ""
 	var era_xp: int = 0
+	var founded_at_tick: int = 0
 
 	func has_skill(skill_id: String) -> bool:
 		return skill_id in skills_unlocked
@@ -74,6 +75,7 @@ class Village:
 			"automatic": automatic,
 			"era_id": era_id,
 			"era_xp": era_xp,
+			"founded_at_tick": founded_at_tick,
 		}
 
 	func from_dict(data: Dictionary) -> void:
@@ -101,6 +103,7 @@ class Village:
 		automatic = data.get("automatic", true)
 		era_id = data.get("era_id", "")
 		era_xp = data.get("era_xp", 0)
+		founded_at_tick = data.get("founded_at_tick", 0)
 
 	func contains_point(pos: Vector2) -> bool:
 		return pos.distance_to(center) <= territory_radius
@@ -126,6 +129,7 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 	village.color = VILLAGE_COLORS[village.id % VILLAGE_COLORS.size()]
 	var config := _config()
 	village.stockpile["wood"] = config.STARTER_WOOD if config else 4
+	village.stockpile["food"] = config.STARTER_FOOD if config else 12
 	var social := _social()
 	if social:
 		village.territory_radius = float(social.config.get("territory_radius_base", 24))
@@ -139,6 +143,8 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 	var era := get_node_or_null("/root/EraManager")
 	if era and era.has_method("init_village"):
 		era.init_village(village)
+	if spawn_manager:
+		village.founded_at_tick = spawn_manager.sim_tick_count
 	if spawn_manager and spawn_manager.has_method("spawn_village_hq"):
 		var hq_pos := _find_hq_site(center)
 		if hq_pos != Vector2.INF:
@@ -320,7 +326,7 @@ func assign_founding_jobs(village_id: int) -> void:
 		return
 	pick_leader(village_id)
 	var village: Village = villages[village_id]
-	var founding_jobs: Array = ["soldier", "soldier", "gatherer", "worker"]
+	var founding_jobs: Array = ["soldier", "gatherer", "farmer", "worker"]
 	var candidates: Array = []
 	for member_id in village.member_ids:
 		if member_id == village.leader_id:

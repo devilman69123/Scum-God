@@ -98,8 +98,10 @@ func _initialize() -> void:
 				job_counts[job_name] = int(job_counts.get(job_name, 0)) + 1
 		if int(job_counts.get("leader", 0)) != 1:
 			errors.append("Founded village should have exactly one leader job")
-		if int(job_counts.get("soldier", 0)) != 2:
-			errors.append("Founded village should start with 2 soldiers")
+		if int(job_counts.get("soldier", 0)) != 1:
+			errors.append("Founded village should start with 1 soldier")
+		if int(job_counts.get("farmer", 0)) != 1:
+			errors.append("Founded village should start with 1 farmer")
 		if int(job_counts.get("gatherer", 0)) != 1:
 			errors.append("Founded village should start with 1 gatherer")
 		if int(job_counts.get("worker", 0)) != 1:

@@ -47,10 +47,10 @@ const SAVE_VERSION: String = "0.7.0"
 
 # Farming
 const FARM_COOLDOWN: float = 8.0
-const FARM_STOCKPILE_YIELD: int = 1
+const FARM_STOCKPILE_YIELD: int = 2
 const FISH_COOLDOWN: float = 6.0
 const FISH_FOOD_YIELD: int = 1
-const BASE_FOOD_STORAGE: int = 10
+const BASE_FOOD_STORAGE: int = 40
 
 # Paths and roads
 const PATH_WEAR_PER_STEP: float = 0.012
@@ -67,6 +67,7 @@ const CART_SPEED_BONUS: float = 0.25
 # Resources
 const TREE_WOOD_YIELD: int = 2
 const STARTER_WOOD: int = 4
+const STARTER_FOOD: int = 12
 
 # Cleanup
 const DEAD_CLEANUP_INTERVAL: float = 30.0

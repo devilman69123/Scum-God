@@ -76,6 +76,7 @@ func _on_world_generated() -> void:
 	if session and session.skip_starter_content:
 		_seeded = true
 		ChronicleManager.log_custom("An empty land awaits. Only Scum God may bring forth life.")
+		ChronicleManager.log_custom("Spawn humans to found villages. Place food and shelter nearby while they settle.")
 		return
 	_seeded = true
 	_seed_starter_content()

@@ -1,9 +1,9 @@
 {
   "default_era": "stone_age",
   "xp_per_tech_point": 1,
-  "xp_per_skill_unlock": 6,
-  "xp_per_building": 10,
-  "xp_per_member": 4,
+  "xp_per_skill_unlock": 8,
+  "xp_per_building": 12,
+  "xp_per_member": 5,
   "eras": [
     {
       "id": "stone_age",
