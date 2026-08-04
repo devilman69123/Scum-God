@@ -43,7 +43,7 @@ func _init_tools() -> void:
 	tools.append(TerraformTool.new(TerraformTool.Mode.TEMPERATURE))
 
 	var spawn_types := [
-		"HUMAN", "DEER", "BOAR", "SHEEP", "COW",
+		"HUMAN", "DEER", "BOAR", "SHEEP", "COW", "HORSE", "DOG",
 		"WHEAT_SEED", "CORN_SEED", "CARROT_SEED",
 		"FOOD", "TREE",
 	]

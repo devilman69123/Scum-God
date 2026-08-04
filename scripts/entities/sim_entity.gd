@@ -90,6 +90,12 @@ func is_boat() -> bool:
 func is_horse() -> bool:
 	return entity_type == EntityType.ANIMAL and subtype == "horse"
 
+func is_dog() -> bool:
+	return entity_type == EntityType.ANIMAL and subtype == "dog"
+
+func is_domestic_animal() -> bool:
+	return is_horse() or is_dog() or is_cart() or is_boat()
+
 func is_cart() -> bool:
 	return entity_type == EntityType.ANIMAL and subtype == "horse_cart"
 
