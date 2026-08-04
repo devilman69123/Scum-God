@@ -30,18 +30,6 @@ func apply_config(data: Dictionary) -> void:
 	for key in data:
 		config[key] = data[key]
 
-func _load_builtin_social() -> Dictionary:
-	var file := FileAccess.open("res://data/social.json", FileAccess.READ)
-	if file == null:
-		return {}
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) == OK and json.data is Dictionary:
-		return json.data
-	return {}
-
-func _load_config() -> void:
-	apply_config(_load_builtin_social())
-
 func set_relation_value(village_a: int, village_b: int, value: float) -> void:
 	if village_a == village_b:
 		return

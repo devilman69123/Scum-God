@@ -338,7 +338,15 @@ func _tech_effect_float(tech_id: String, key: String, fallback: float) -> float:
 	return fallback
 
 func serialize() -> Dictionary:
-	return {"trade_cooldowns": _trade_cooldowns.duplicate()}
+	return {
+		"trade_cooldowns": _trade_cooldowns.duplicate(),
+		"tech_accum": _tech_accum,
+		"trade_accum": _trade_accum,
+		"faith_accum": _faith_accum,
+	}
 
 func deserialize(data: Dictionary) -> void:
 	_trade_cooldowns = data.get("trade_cooldowns", {}).duplicate()
+	_tech_accum = int(data.get("tech_accum", 0))
+	_trade_accum = int(data.get("trade_accum", 0))
+	_faith_accum = int(data.get("faith_accum", 0))

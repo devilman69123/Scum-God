@@ -90,7 +90,7 @@ Main
 - [x] World Editor panel — edit entities, villages, tiles, time, relations, disasters
 - [x] Mod loader — override `data/*.json` from `user://mods/data/`
 - [x] Scenario save/load + share codes (`SGOD1:` base64)
-- [ ] In-game rule presets / scenario templates UI polish
+- [x] Save/load hardening — atomic writes, pause-during-load, migration, referential validation
 
 ## What NOT to Do
 

@@ -31,18 +31,25 @@ func _ready() -> void:
 	)
 	_update_texture()
 
-func _update_texture() -> void:
-	for ly in GameConfig.CHUNK_SIZE:
-		for lx in GameConfig.CHUNK_SIZE:
-			_paint_tile(lx, ly)
-	texture.set_image(_image)
-	sprite.texture = texture
+func _ensure_shader_material() -> void:
+	if sprite.material != null:
+		return
 	var material := ShaderMaterial.new()
 	material.shader = _globe_shader
 	material.set_shader_parameter("planet_height", GameConfig.WORLD_HEIGHT * GameConfig.TILE_SIZE)
 	material.set_shader_parameter("world_pixel_y", position.y)
 	material.set_shader_parameter("curvature", 0.22)
 	sprite.material = material
+
+func _update_texture() -> void:
+	for ly in GameConfig.CHUNK_SIZE:
+		for lx in GameConfig.CHUNK_SIZE:
+			_paint_tile(lx, ly)
+	texture.set_image(_image)
+	sprite.texture = texture
+	_ensure_shader_material()
+	if sprite.material is ShaderMaterial:
+		(sprite.material as ShaderMaterial).set_shader_parameter("world_pixel_y", position.y)
 	chunk.dirty = false
 
 func _paint_tile(local_x: int, local_y: int) -> void:

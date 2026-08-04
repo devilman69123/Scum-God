@@ -750,11 +750,11 @@ func deserialize(data: Dictionary) -> void:
 	sim_tick_count = data.get("sim_tick_count", 0)
 	var raw_cooldowns: Dictionary = data.get("farm_cooldowns", {})
 	for key in raw_cooldowns:
-		var val: float = float(raw_cooldowns[key])
-		# Migrate wall-clock cooldowns from older saves — treat as ready.
-		if val > float(sim_tick_count):
+		var val: int = int(raw_cooldowns[key])
+		# Legacy wall-clock values are far larger than sim ticks — treat as ready.
+		if val > sim_tick_count + 10000:
 			continue
-		farm_cooldowns[int(key)] = int(val)
+		farm_cooldowns[int(key)] = val
 	for entry in data.get("entities", []):
 		var entity := SimEntity.new()
 		entity.from_dict(entry)

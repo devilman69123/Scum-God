@@ -4,6 +4,7 @@ var inspect_label: RichTextLabel
 var world_manager: Node2D
 var spawn_manager: Node2D
 var village_manager: Node
+var editor_panel: PanelContainer
 var _last_entity_id: int = -1
 var _last_tile: Vector2i = Vector2i(-1, -1)
 
@@ -15,11 +16,13 @@ func _ready() -> void:
 		edit_btn.pressed.connect(_on_edit_pressed)
 	EventBus.inspect_tile.connect(_on_inspect_tile)
 	EventBus.inspect_entity.connect(_on_inspect_entity)
+	EventBus.entity_died.connect(_on_entity_died)
 
-func setup(wm: Node2D, sm: Node2D, vm: Node = null) -> void:
+func setup(wm: Node2D, sm: Node2D, vm: Node = null, editor: PanelContainer = null) -> void:
 	world_manager = wm
 	spawn_manager = sm
 	village_manager = vm
+	editor_panel = editor
 	if village_manager == null and sm and sm.get("village_manager"):
 		village_manager = sm.village_manager
 
@@ -68,15 +71,20 @@ func _on_inspect_entity(entity_id: int) -> void:
 	visible = true
 
 func _on_edit_pressed() -> void:
-	var editor := get_tree().root.get_node_or_null("Main/HUD/EditorPanel")
-	if editor == null:
+	if editor_panel == null:
+		editor_panel = get_tree().root.get_node_or_null("Main/HUD/EditorPanel")
+	if editor_panel == null:
 		return
-	if _last_entity_id >= 0 and editor.has_method("open_for_entity"):
-		editor.open_for_entity(_last_entity_id)
-	elif _last_tile.x >= 0 and editor.has_method("open_for_tile"):
-		editor.open_for_tile(_last_tile.x, _last_tile.y)
-	elif editor.has_method("toggle"):
-		editor.toggle()
+	if _last_entity_id >= 0 and editor_panel.has_method("open_for_entity"):
+		editor_panel.open_for_entity(_last_entity_id)
+	elif _last_tile.x >= 0 and editor_panel.has_method("open_for_tile"):
+		editor_panel.open_for_tile(_last_tile.x, _last_tile.y)
+	elif editor_panel.has_method("toggle"):
+		editor_panel.toggle()
+
+func _on_entity_died(entity_id: int) -> void:
+	if entity_id == _last_entity_id:
+		hide_panel()
 
 func _format_village_civ(village_id: int) -> String:
 	if village_manager == null:

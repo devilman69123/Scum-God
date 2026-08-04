@@ -2,29 +2,13 @@ extends Node
 
 const SCENARIO_DIR := "user://scenarios/"
 const SHARE_PREFIX := "SGOD1:"
+const MAX_SHARE_BYTES := 2_000_000
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(SCENARIO_DIR)
 
 func export_scenario(name: String) -> Dictionary:
-	var main := _main()
-	if main == null:
-		return {}
-	return {
-		"name": name,
-		"version": GameConfig.SAVE_VERSION,
-		"timestamp": Time.get_unix_time_from_system(),
-		"world": main.world_manager.serialize(),
-		"entities": main.spawn_manager.serialize(),
-		"villages": main.village_manager.serialize(),
-		"chronicle": ChronicleManager.serialize(),
-		"time": TimeManager.serialize(),
-		"names": NameGenerator.serialize(),
-		"social": _social().serialize() if _social() else {},
-		"civilization": _civ().serialize() if _civ() else {},
-		"dynasties": _dynasty().serialize() if _dynasty() else {},
-		"disasters": _disasters().serialize() if _disasters() else {},
-	}
+	return SaveManager.capture_state(name)
 
 func save_scenario(name: String) -> bool:
 	var data := export_scenario(name)
@@ -34,13 +18,7 @@ func save_scenario(name: String) -> bool:
 	if safe == "":
 		safe = "scenario"
 	var path := SCENARIO_DIR + safe + ".json"
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(data, "\t"))
-	file.close()
-	ChronicleManager.log_custom("Scenario saved: %s" % name)
-	return true
+	return SaveManager.write_json_file(path, data)
 
 func load_scenario(name_or_path: String) -> bool:
 	var path := name_or_path
@@ -65,7 +43,12 @@ func import_scenario_data(data: Dictionary) -> bool:
 
 func encode_share_code() -> String:
 	var payload := export_scenario("share")
+	if payload.is_empty():
+		return ""
 	var raw := JSON.stringify(payload).to_utf8_buffer()
+	if raw.size() > MAX_SHARE_BYTES:
+		push_warning("Share code too large (%d bytes)" % raw.size())
+		return ""
 	return SHARE_PREFIX + Marshalls.raw_to_base64(raw)
 
 func decode_share_code(code: String) -> bool:
@@ -120,7 +103,18 @@ func set_entity_field(entity_id: int, field: String, value: Variant) -> bool:
 		"warmth": entity.warmth = clampf(float(value), 0.0, 1.0)
 		"alive": entity.alive = bool(value)
 		"job": entity.job = str(value)
-		"village_id": entity.village_id = int(value)
+		"village_id":
+			var new_vid := int(value)
+			var vm := _villages()
+			var old_vid := entity.village_id
+			if vm:
+				if old_vid >= 0:
+					vm.remove_member(old_vid, entity_id)
+				entity.village_id = new_vid
+				if new_vid >= 0:
+					vm.add_member(new_vid, entity_id)
+			else:
+				entity.village_id = new_vid
 		"dynasty_id": entity.dynasty_id = int(value)
 		"speed": entity.speed = maxf(0.0, float(value))
 		"pos_x": entity.position.x = float(value)
@@ -175,7 +169,11 @@ func set_village_field(village_id: int, field: String, value: Variant) -> bool:
 		"territory_radius": village.territory_radius = maxf(8.0, float(value))
 		"food": village.stockpile["food"] = maxi(0, int(value))
 		"wood": village.stockpile["wood"] = maxi(0, int(value))
-		"leader_id": village.leader_id = int(value)
+		"leader_id":
+			var lid := int(value)
+			if lid >= 0 and get_entity(lid) == null:
+				return false
+			village.leader_id = lid
 		_: return false
 	return true
 

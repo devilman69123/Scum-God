@@ -14,11 +14,15 @@ func _load_names() -> void:
 		_set_defaults()
 		return
 	var json := JSON.new()
-	json.parse(file.get_as_text())
+	if json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
+		_set_defaults()
+		return
 	var data: Dictionary = json.data
 	prefixes = data.get("prefixes", [])
 	suffixes = data.get("suffixes", [])
 	titles = data.get("titles", [])
+	if prefixes.is_empty() or suffixes.is_empty():
+		_set_defaults()
 
 func _set_defaults() -> void:
 	prefixes = ["Mor", "Kel", "Tha", "Bri", "Sol"]
@@ -26,6 +30,8 @@ func _set_defaults() -> void:
 	titles = ["the Bold", "the Wise"]
 
 func generate_name() -> String:
+	if prefixes.is_empty() or suffixes.is_empty():
+		_set_defaults()
 	var attempts := 0
 	while attempts < 50:
 		var gen_name: String = prefixes[randi() % prefixes.size()] + suffixes[randi() % suffixes.size()]

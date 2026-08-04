@@ -196,7 +196,11 @@ func _destroy_trees_near(center: Vector2, count: int, spawn_manager: Node2D, vil
 		village_manager.deposit(village_id, "wood", removed * GameConfig.TREE_WOOD_YIELD)
 
 func serialize() -> Dictionary:
-	return {"active_disasters": active_disasters.duplicate(true)}
+	return {
+		"active_disasters": active_disasters.duplicate(true),
+		"check_accum": _check_accum,
+	}
 
 func deserialize(data: Dictionary) -> void:
 	active_disasters = data.get("active_disasters", []).duplicate(true)
+	_check_accum = int(data.get("check_accum", 0))

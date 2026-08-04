@@ -16,7 +16,7 @@ var _tab_bar: HBoxContainer
 var _scroll: ScrollContainer
 var _content: VBoxContainer
 var _status_label: Label
-var _field_rows: Dictionary = {}
+var _religion_group: ButtonGroup
 
 const TABS := ["Entity", "Village", "Tile", "World", "Rules", "Scenario"]
 
@@ -25,6 +25,7 @@ func _ready() -> void:
 	_build_shell()
 	EventBus.inspect_tile.connect(_on_inspect_tile)
 	EventBus.inspect_entity.connect(_on_inspect_entity)
+	EventBus.game_loaded.connect(_on_game_loaded)
 
 func setup(wm: Node2D, sm: Node2D, vm: Node = null) -> void:
 	world_manager = wm
@@ -115,18 +116,31 @@ func _on_tab_pressed(index: int) -> void:
 
 func _on_inspect_tile(world_x: int, world_y: int) -> void:
 	_tile_pos = Vector2i(world_x, world_y)
-	if _target_kind == TargetKind.NONE:
-		_target_kind = TargetKind.TILE
+	_target_kind = TargetKind.TILE
+	if visible:
+		_refresh()
 
 func _on_inspect_entity(entity_id: int) -> void:
 	_entity_id = entity_id
-	if _target_kind == TargetKind.NONE:
-		_target_kind = TargetKind.ENTITY
+	_target_kind = TargetKind.ENTITY
+	if visible:
+		_refresh()
+
+func _on_game_loaded(_slot: String) -> void:
+	_entity_id = -1
+	_village_id = -1
+	_tile_pos = Vector2i(-1, -1)
+	_target_kind = TargetKind.NONE
+	if visible:
+		_refresh()
+
+func set_status(text: String) -> void:
+	if _status_label:
+		_status_label.text = text
 
 func _clear_content() -> void:
 	for child in _content.get_children():
 		child.queue_free()
-	_field_rows.clear()
 
 func _refresh() -> void:
 	_clear_content()
@@ -242,11 +256,7 @@ func _build_village_tab() -> void:
 			continue
 		var btn := Button.new()
 		btn.text = "%d: %s" % [vid, village.name]
-		btn.pressed.connect(func():
-			_village_id = vid
-			_target_kind = TargetKind.VILLAGE
-			_refresh()
-		)
+		btn.pressed.connect(_select_village.bind(vid))
 		_content.add_child(btn)
 
 	var village: VillageManager.Village = EditorAPI.get_village(_village_id)
@@ -275,16 +285,16 @@ func _build_village_tab() -> void:
 	var civ := get_node_or_null("/root/CivilizationManager")
 	if civ:
 		_add_section("Religion")
+		_religion_group = ButtonGroup.new()
 		for entry in civ.config.get("religions", []):
 			var rid: String = entry.get("id", "")
 			var rbtn := CheckBox.new()
 			rbtn.text = entry.get("name", rid)
+			rbtn.button_group = _religion_group
+			rbtn.set_block_signals(true)
 			rbtn.button_pressed = village.religion_id == rid
-			rbtn.toggled.connect(func(on: bool):
-				if on:
-					EditorAPI.set_village_field(_village_id, "religion_id", rid)
-					_refresh()
-			)
+			rbtn.set_block_signals(false)
+			rbtn.toggled.connect(_on_religion_toggled.bind(rid))
 			_content.add_child(rbtn)
 
 		_add_section("Laws")
@@ -292,8 +302,10 @@ func _build_village_tab() -> void:
 			var lid: String = entry.get("id", "")
 			var lbtn := CheckBox.new()
 			lbtn.text = entry.get("name", lid)
+			lbtn.set_block_signals(true)
 			lbtn.button_pressed = village.has_law(lid)
-			lbtn.toggled.connect(func(on: bool): EditorAPI.set_village_law(_village_id, lid, on))
+			lbtn.set_block_signals(false)
+			lbtn.toggled.connect(_on_law_toggled.bind(lid))
 			_content.add_child(lbtn)
 
 		_add_section("Tech")
@@ -301,8 +313,10 @@ func _build_village_tab() -> void:
 			var tid: String = entry.get("id", "")
 			var tbtn := CheckBox.new()
 			tbtn.text = "%s (%d)" % [entry.get("name", tid), int(entry.get("cost", 0))]
+			tbtn.set_block_signals(true)
 			tbtn.button_pressed = village.has_tech(tid)
-			tbtn.toggled.connect(func(on: bool): EditorAPI.set_village_tech(_village_id, tid, on))
+			tbtn.set_block_signals(false)
+			tbtn.toggled.connect(_on_tech_toggled.bind(tid))
 			_content.add_child(tbtn)
 
 	_add_section("Relations")
@@ -315,13 +329,13 @@ func _build_village_tab() -> void:
 			if other == null:
 				continue
 			var rel: float = social.get_relation(_village_id, other_id)
-			_add_field_row("vs %s" % other.name, rel, func(v): EditorAPI.set_relation(_village_id, other_id, v), -1, 1, 0.05)
+			_add_field_row("vs %s" % other.name, rel, _on_relation_changed.bind(other_id), -1, 1, 0.05)
 
 	_add_section("Disasters")
 	for disaster_id in ["drought", "plague", "wildfire", "blight"]:
 		var dbtn := Button.new()
 		dbtn.text = "Trigger %s" % disaster_id.capitalize()
-		dbtn.pressed.connect(func(): EditorAPI.trigger_disaster(disaster_id, _village_id))
+		dbtn.pressed.connect(_trigger_disaster.bind(disaster_id))
 		_content.add_child(dbtn)
 
 func _build_tile_tab() -> void:
@@ -345,10 +359,7 @@ func _build_tile_tab() -> void:
 	for biome_id in registry.biomes:
 		var btn := Button.new()
 		btn.text = registry.get_name(biome_id)
-		btn.pressed.connect(func():
-			EditorAPI.set_tile_field(_tile_pos.x, _tile_pos.y, "biome_id", biome_id)
-			_refresh()
-		)
+		btn.pressed.connect(_set_biome.bind(biome_id))
 		_content.add_child(btn)
 
 func _build_world_tab() -> void:
@@ -401,17 +412,11 @@ func _build_rules_tab() -> void:
 	_content.add_child(row)
 	var save_mod_btn := Button.new()
 	save_mod_btn.text = "Save mod"
-	save_mod_btn.pressed.connect(func():
-		var fname: String = ModLoader.DATA_FILES[file_pick.selected]
-		var json := JSON.new()
-		if json.parse(json_edit.text) == OK and json.data is Dictionary:
-			ModLoader.save_mod_json(fname, json.data)
-			ModLoader.reload_game_data()
-	)
+	save_mod_btn.pressed.connect(_save_mod_pressed.bind(json_edit, file_pick))
 	row.add_child(save_mod_btn)
 	var reload_btn := Button.new()
 	reload_btn.text = "Reload all"
-	reload_btn.pressed.connect(func(): ModLoader.reload_game_data())
+	reload_btn.pressed.connect(_reload_mods_pressed)
 	row.add_child(reload_btn)
 
 	var overrides: Array = ModLoader.list_mod_overrides()
@@ -425,11 +430,7 @@ func _build_scenario_tab() -> void:
 	_content.add_child(name_edit)
 	var save_btn := Button.new()
 	save_btn.text = "Save scenario"
-	save_btn.pressed.connect(func():
-		var n := name_edit.text.strip_edges()
-		if n != "":
-			EditorAPI.save_scenario(n)
-	)
+	save_btn.pressed.connect(_save_scenario_pressed.bind(name_edit))
 	_content.add_child(save_btn)
 
 	_add_label("Saved scenarios:")
@@ -442,7 +443,7 @@ func _build_scenario_tab() -> void:
 		row.add_child(lbl)
 		var load_btn := Button.new()
 		load_btn.text = "Load"
-		load_btn.pressed.connect(func(): EditorAPI.load_scenario(scenario_name))
+		load_btn.pressed.connect(_load_scenario_pressed.bind(scenario_name))
 		row.add_child(load_btn)
 
 	_add_section("Share code")
@@ -451,7 +452,14 @@ func _build_scenario_tab() -> void:
 	_content.add_child(share_out)
 	var gen_btn := Button.new()
 	gen_btn.text = "Generate share code"
-	gen_btn.pressed.connect(func(): share_out.text = EditorAPI.encode_share_code())
+	gen_btn.pressed.connect(func():
+		var code: String = EditorAPI.encode_share_code()
+		if code == "":
+			set_status("Share code too large or export failed")
+		else:
+			share_out.text = code
+			set_status("Share code generated")
+	)
 	_content.add_child(gen_btn)
 	var share_in := TextEdit.new()
 	share_in.custom_minimum_size = Vector2(240, 80)
@@ -459,10 +467,7 @@ func _build_scenario_tab() -> void:
 	_content.add_child(share_in)
 	var import_btn := Button.new()
 	import_btn.text = "Import share code"
-	import_btn.pressed.connect(func():
-		if EditorAPI.decode_share_code(share_in.text):
-			share_in.text = ""
-	)
+	import_btn.pressed.connect(_import_share_code_pressed.bind(share_in))
 	_content.add_child(import_btn)
 
 func _add_section(title: String) -> void:
@@ -488,7 +493,7 @@ func _add_field_row(label: String, value: Variant, apply: Callable, min_v: float
 	spin.max_value = max_v
 	spin.step = step
 	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spin.value = float(value)
+	spin.set_value_no_signal(float(value))
 	spin.value_changed.connect(func(v: float): apply.call(v))
 	row.add_child(spin)
 
@@ -509,6 +514,77 @@ func _add_text_field_row(label: String, value: String, apply: Callable) -> void:
 func _add_checkbox_row(label: String, value: bool, apply: Callable) -> void:
 	var cb := CheckBox.new()
 	cb.text = label
+	cb.set_block_signals(true)
 	cb.button_pressed = value
+	cb.set_block_signals(false)
 	cb.toggled.connect(func(on: bool): apply.call(on))
 	_content.add_child(cb)
+
+func _select_village(vid: int) -> void:
+	_village_id = vid
+	_target_kind = TargetKind.VILLAGE
+	_refresh()
+
+func _on_religion_toggled(rid: String, on: bool) -> void:
+	if on:
+		EditorAPI.set_village_field(_village_id, "religion_id", rid)
+
+func _on_law_toggled(lid: String, on: bool) -> void:
+	EditorAPI.set_village_law(_village_id, lid, on)
+
+func _on_tech_toggled(tid: String, on: bool) -> void:
+	EditorAPI.set_village_tech(_village_id, tid, on)
+
+func _on_relation_changed(other_id: int, value: float) -> void:
+	EditorAPI.set_relation(_village_id, other_id, value)
+
+func _trigger_disaster(disaster_id: String) -> void:
+	if EditorAPI.trigger_disaster(disaster_id, _village_id):
+		set_status("Triggered %s on village %d" % [disaster_id, _village_id])
+	else:
+		set_status("Failed to trigger %s" % disaster_id)
+
+func _set_biome(biome_id: String) -> void:
+	EditorAPI.set_tile_field(_tile_pos.x, _tile_pos.y, "biome_id", biome_id)
+	_refresh()
+
+func _save_mod_pressed(json_edit: TextEdit, file_pick: OptionButton) -> void:
+	var fname: String = ModLoader.DATA_FILES[file_pick.selected]
+	var json := JSON.new()
+	if json.parse(json_edit.text) != OK or not json.data is Dictionary:
+		set_status("Invalid JSON — mod not saved")
+		return
+	if ModLoader.save_mod_json(fname, json.data):
+		ModLoader.reload_game_data()
+		set_status("Mod saved: %s" % fname)
+	else:
+		set_status("Failed to save mod")
+
+func _reload_mods_pressed() -> void:
+	ModLoader.reload_game_data()
+	set_status("Game data reloaded")
+
+func _save_scenario_pressed(name_edit: LineEdit) -> void:
+	var n := name_edit.text.strip_edges()
+	if n == "":
+		set_status("Enter a scenario name")
+		return
+	if EditorAPI.save_scenario(n):
+		ChronicleManager.log_custom("Scenario saved: %s" % n)
+		set_status("Scenario saved: %s" % n)
+		_refresh()
+	else:
+		set_status("Failed to save scenario")
+
+func _load_scenario_pressed(scenario_name: String) -> void:
+	if EditorAPI.load_scenario(scenario_name):
+		set_status("Loaded scenario: %s" % scenario_name)
+	else:
+		set_status("Failed to load: %s" % scenario_name)
+
+func _import_share_code_pressed(share_in: TextEdit) -> void:
+	if EditorAPI.decode_share_code(share_in.text):
+		share_in.text = ""
+		set_status("Share code imported")
+	else:
+		set_status("Invalid share code")

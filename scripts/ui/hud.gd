@@ -74,6 +74,7 @@ func _ready() -> void:
 	EventBus.sim_speed_changed.connect(_on_speed_changed)
 	EventBus.sim_paused.connect(_on_sim_paused)
 	EventBus.radial_menu_requested.connect(_on_radial_menu_requested)
+	EventBus.game_loaded.connect(_on_game_loaded)
 
 	_setup_category_tabs()
 	_setup_time_buttons()
@@ -88,7 +89,7 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null, vm: Nod
 	village_manager = vm
 	if village_manager == null and sm:
 		village_manager = sm.village_manager
-	inspect_panel.setup(wm, sm, village_manager)
+	inspect_panel.setup(wm, sm, village_manager, editor_panel)
 	if diplomacy_panel and diplomacy_panel.has_method("setup"):
 		diplomacy_panel.setup(village_manager)
 	if editor_panel and editor_panel.has_method("setup"):
@@ -300,8 +301,18 @@ func _on_power_pressed(tool_index: int) -> void:
 
 func _on_main_action_pressed(action_id: String) -> void:
 	match action_id:
-		"save": SaveManager.save_game()
-		"load": SaveManager.load_game()
+		"save":
+			if SaveManager.save_game():
+				tool_label.text = "Saved"
+			else:
+				tool_label.text = "Save failed"
+		"load":
+			if not SaveManager.has_save():
+				tool_label.text = "No save found"
+			elif SaveManager.load_game():
+				tool_label.text = "Loaded"
+			else:
+				tool_label.text = "Load failed"
 		"chronicle":
 			_toggle_chronicle()
 			if diplomacy_panel:
@@ -442,6 +453,16 @@ func _toggle_diplomacy() -> void:
 func _toggle_editor() -> void:
 	if editor_panel and editor_panel.has_method("toggle"):
 		editor_panel.toggle()
+
+func _on_game_loaded(_slot: String) -> void:
+	if inspect_panel and inspect_panel.has_method("hide_panel"):
+		inspect_panel.hide_panel()
+	if diplomacy_panel:
+		diplomacy_panel.visible = false
+	if editor_panel:
+		editor_panel.visible = false
+	chronicle_panel.visible = false
+	_refresh_chronicle()
 
 func _on_chronicle_entry(_year: int, _text: String) -> void:
 	if chronicle_panel.visible:
