@@ -168,6 +168,15 @@ func serialize() -> Dictionary:
 		"world": world_data.to_dict(),
 	}
 
+func load_map_snapshot(data: Dictionary) -> void:
+	world_seed = int(data.get("seed", 0))
+	world_generator.generate(world_data, world_seed)
+	world_data.reset_modified_flags()
+	world_data.from_dict(data.get("world", {}))
+	world_data.mark_all_dirty()
+	_create_chunk_renderers()
+	EventBus.world_generated.emit()
+
 func deserialize(data: Dictionary) -> void:
 	world_seed = data.get("seed", 0)
 	world_generator.generate(world_data, world_seed)

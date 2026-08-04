@@ -19,10 +19,44 @@ func _ready() -> void:
 	god_tool_manager.setup(world_manager, spawn_manager, village_manager, game_camera)
 	hud.setup(god_tool_manager, spawn_manager, world_manager, game_camera, village_manager)
 	SaveManager.set_main(self)
-	var world_seed: int = startup_seed if startup_seed >= 0 else randi()
-	world_manager.generate_world(world_seed)
+	_launch_from_session()
 	# Avoid pausing on spurious focus-out during window init (desktop/editor)
 	get_tree().create_timer(1.0).timeout.connect(func() -> void: _allow_focus_pause = true)
+
+func _launch_from_session() -> void:
+	var session := get_node_or_null("/root/GameSession")
+	if session and session.launch_mode == GameSession.LaunchMode.LOAD_GAME:
+		if SaveManager.load_game(session.save_slot):
+			_seeded = true
+			return
+		push_warning("Failed to load save %s — starting a new world." % session.save_slot)
+		session.skip_starter_content = false
+		_generate_world(_resolve_world_seed(session))
+		return
+
+	if session and session.launch_mode == GameSession.LaunchMode.NEW_GAME:
+		_start_new_game(session)
+		return
+
+	_generate_world(startup_seed if startup_seed >= 0 else randi())
+
+func _start_new_game(session: Node) -> void:
+	if session.map_id != "":
+		var map_data := MapLibrary.get_map_data(session.map_id)
+		if not map_data.is_empty():
+			world_manager.load_map_snapshot(map_data.get("world", {}))
+			return
+	_generate_world(_resolve_world_seed(session))
+
+func _resolve_world_seed(session: Node) -> int:
+	if session and session.world_seed >= 0:
+		return session.world_seed
+	if startup_seed >= 0:
+		return startup_seed
+	return randi()
+
+func _generate_world(world_seed: int) -> void:
+	world_manager.generate_world(world_seed)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
@@ -37,6 +71,10 @@ func _pause_sim(paused: bool) -> void:
 
 func _on_world_generated() -> void:
 	if _seeded:
+		return
+	var session := get_node_or_null("/root/GameSession")
+	if session and session.skip_starter_content:
+		_seeded = true
 		return
 	_seeded = true
 	_seed_starter_content()

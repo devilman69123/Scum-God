@@ -1,0 +1,189 @@
+[gd_scene load_steps=9 format=3 uid="uid://scumgod_map_creator"]
+
+[ext_resource type="Script" path="res://scripts/ui/map_creator.gd" id="1_map_creator"]
+[ext_resource type="Script" path="res://scripts/world/world_manager.gd" id="2_world"]
+[ext_resource type="Script" path="res://scripts/entities/spawn_manager.gd" id="3_spawn"]
+[ext_resource type="Script" path="res://scripts/god_powers/god_tool_manager.gd" id="4_god"]
+[ext_resource type="Script" path="res://scripts/camera/game_camera.gd" id="5_camera"]
+[ext_resource type="Script" path="res://scripts/entities/village_manager.gd" id="6_village"]
+[ext_resource type="Script" path="res://scripts/ui/map_creator_hud.gd" id="7_hud"]
+
+[node name="MapCreator" type="Node2D"]
+script = ExtResource("1_map_creator")
+
+[node name="WorldManager" type="Node2D" parent="."]
+script = ExtResource("2_world")
+
+[node name="SpawnManager" type="Node2D" parent="."]
+script = ExtResource("3_spawn")
+
+[node name="VillageManager" type="Node" parent="."]
+script = ExtResource("6_village")
+
+[node name="GodToolManager" type="Node2D" parent="."]
+script = ExtResource("4_god")
+
+[node name="GameCamera" type="Camera2D" parent="."]
+script = ExtResource("5_camera")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("7_hud")
+
+[node name="VoidBackground" type="ColorRect" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.047, 0.039, 0.078, 1)
+
+[node name="TopBar" type="PanelContainer" parent="HUD"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 56.0
+grow_horizontal = 2
+
+[node name="Margin" type="MarginContainer" parent="HUD/TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="HBox" type="HBoxContainer" parent="HUD/TopBar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BackBtn" type="Button" parent="HUD/TopBar/Margin/HBox"]
+layout_mode = 2
+text = "← Menu"
+
+[node name="ToolLabel" type="Label" parent="HUD/TopBar/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Raise Land"
+horizontal_alignment = 1
+
+[node name="ToolDock" type="PanelContainer" parent="HUD"]
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = -120.0
+offset_right = 72.0
+offset_bottom = 120.0
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="HUD/ToolDock"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="HBox" type="VBoxContainer" parent="HUD/ToolDock/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RaiseBtn" type="Button" parent="HUD/ToolDock/Margin/HBox"]
+custom_minimum_size = Vector2(52, 44)
+layout_mode = 2
+text = "↑"
+
+[node name="LowerBtn" type="Button" parent="HUD/ToolDock/Margin/HBox"]
+custom_minimum_size = Vector2(52, 44)
+layout_mode = 2
+text = "↓"
+
+[node name="MoistBtn" type="Button" parent="HUD/ToolDock/Margin/HBox"]
+custom_minimum_size = Vector2(52, 44)
+layout_mode = 2
+text = "💧"
+
+[node name="HeatBtn" type="Button" parent="HUD/ToolDock/Margin/HBox"]
+custom_minimum_size = Vector2(52, 44)
+layout_mode = 2
+text = "🔥"
+
+[node name="BrushPanel" type="PanelContainer" parent="HUD"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -180.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="HUD/BrushPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="HUD/BrushPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BrushTitle" type="Label" parent="HUD/BrushPanel/Margin/VBox"]
+layout_mode = 2
+text = "Brush"
+
+[node name="BrushRadius" type="HSlider" parent="HUD/BrushPanel/Margin/VBox"]
+layout_mode = 2
+min_value = 1.0
+max_value = 50.0
+step = 1.0
+value = 8.0
+
+[node name="BrushStrength" type="HSlider" parent="HUD/BrushPanel/Margin/VBox"]
+layout_mode = 2
+min_value = 0.01
+max_value = 1.0
+step = 0.01
+value = 0.1
+
+[node name="SavePanel" type="PanelContainer" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -180.0
+offset_top = -120.0
+offset_right = 180.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="HUD/SavePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="HUD/SavePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SaveTitle" type="Label" parent="HUD/SavePanel/Margin/VBox"]
+layout_mode = 2
+text = "Save Custom Map"
+horizontal_alignment = 1
+
+[node name="NameEdit" type="LineEdit" parent="HUD/SavePanel/Margin/VBox"]
+layout_mode = 2
+placeholder_text = "Map name"
+
+[node name="SaveBtn" type="Button" parent="HUD/SavePanel/Margin/VBox"]
+layout_mode = 2
+text = "Save Map"
+
+[node name="StatusLabel" type="Label" parent="HUD/SavePanel/Margin/VBox"]
+layout_mode = 2
+horizontal_alignment = 1

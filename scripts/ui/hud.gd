@@ -10,6 +10,7 @@ const CATEGORIES := [
 const MAIN_ACTIONS := [
 	{"id": "save", "icon": "save"},
 	{"id": "load", "icon": "load"},
+	{"id": "menu", "icon": "editor"},
 	{"id": "chronicle", "icon": "chronicle"},
 	{"id": "diplomacy", "icon": "diplomacy"},
 	{"id": "auto", "icon": "auto"},
@@ -101,6 +102,7 @@ func setup(gtm: Node2D, sm: Node2D, wm: Node2D, camera: Camera2D = null, vm: Nod
 	if village_management_panel and village_management_panel.has_method("setup"):
 		village_management_panel.setup(village_manager)
 	_update_world_automatic_label()
+	_apply_default_sim_speed()
 	_selected_tool_index = gtm.current_tool_index
 	_sync_category_for_tool(_selected_tool_index)
 	_rebuild_power_grid()
@@ -322,6 +324,11 @@ func _on_power_pressed(tool_index: int) -> void:
 	_selected_tool_index = tool_index
 	_update_power_selection_styles()
 
+func _apply_default_sim_speed() -> void:
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings:
+		_set_speed_index(settings.default_sim_speed_index)
+
 func _on_main_action_pressed(action_id: String) -> void:
 	match action_id:
 		"save":
@@ -330,12 +337,14 @@ func _on_main_action_pressed(action_id: String) -> void:
 			else:
 				tool_label.text = "Save failed"
 		"load":
-			if not SaveManager.has_save():
+			if not SaveManager.has_save(SaveManager.get_active_slot()):
 				tool_label.text = "No save found"
 			elif SaveManager.load_game():
 				tool_label.text = "Loaded"
 			else:
 				tool_label.text = "Load failed"
+		"menu":
+			_return_to_main_menu()
 		"chronicle":
 			_toggle_chronicle()
 			if diplomacy_panel:
@@ -515,6 +524,12 @@ func _toggle_chronicle() -> void:
 func _toggle_diplomacy() -> void:
 	if diplomacy_panel and diplomacy_panel.has_method("toggle"):
 		diplomacy_panel.toggle()
+
+func _return_to_main_menu() -> void:
+	if spawn_manager:
+		spawn_manager.set_paused(true)
+	GameSession.reset()
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 func _toggle_editor() -> void:
 	if editor_panel and editor_panel.has_method("toggle"):

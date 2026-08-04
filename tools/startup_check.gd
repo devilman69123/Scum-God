@@ -13,7 +13,7 @@ func _initialize() -> void:
 		if json.parse(file.get_as_text()) != OK:
 			errors.append("Invalid JSON: " + path)
 
-	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager", "CivilizationManager", "SocietyManager", "EraManager", "JobManager", "DynastyManager", "DisasterManager", "AudioManager"]:
+	for autoload_name in ["GameConfig", "EventBus", "GameSession", "SettingsManager", "MapLibrary", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager", "CivilizationManager", "SocietyManager", "EraManager", "JobManager", "DynastyManager", "DisasterManager", "AudioManager"]:
 		if root.get_node_or_null(autoload_name) == null:
 			errors.append("Autoload missing before scene load: " + autoload_name)
 
@@ -34,7 +34,7 @@ func _initialize() -> void:
 	for i in 4:
 		await process_frame
 
-	for autoload_name in ["GameConfig", "EventBus", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager", "CivilizationManager", "SocietyManager", "EraManager", "JobManager", "DynastyManager", "DisasterManager", "AudioManager"]:
+	for autoload_name in ["GameConfig", "EventBus", "GameSession", "SettingsManager", "MapLibrary", "SaveManager", "ChronicleManager", "NameGenerator", "TimeManager", "SocialManager", "CivilizationManager", "SocietyManager", "EraManager", "JobManager", "DynastyManager", "DisasterManager", "AudioManager"]:
 		if root.get_node_or_null(autoload_name) == null:
 			errors.append("Autoload missing after scene load: " + autoload_name)
 

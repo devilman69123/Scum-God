@@ -32,11 +32,54 @@ func capture_state(name: String = "") -> Dictionary:
 		data["name"] = name
 	return data
 
-func save_game(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
+func save_game(slot: String = "", display_name: String = "") -> bool:
 	if main_node == null:
 		push_error("SaveManager: main_node not set")
 		return false
-	return _write_json_file(GameConfig.SAVE_PATH + slot + ".json", capture_state())
+	if slot == "":
+		slot = _active_slot()
+	if display_name == "":
+		var session := get_node_or_null("/root/GameSession")
+		if session and session.save_display_name != "":
+			display_name = session.save_display_name
+	var data := capture_state(display_name)
+	data["map_id"] = _active_map_id()
+	return _write_json_file(GameConfig.SAVE_PATH + slot + ".json", data)
+
+func list_saves() -> Array:
+	var entries: Array = []
+	var dir := DirAccess.open(GameConfig.SAVE_PATH)
+	if dir == null:
+		return entries
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".json"):
+			var slot := file_name.trim_suffix(".json")
+			var meta := get_save_meta(slot)
+			if not meta.is_empty():
+				entries.append(meta)
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("timestamp", 0)) > int(b.get("timestamp", 0))
+	)
+	return entries
+
+func get_save_meta(slot: String) -> Dictionary:
+	var path := GameConfig.SAVE_PATH + slot + ".json"
+	if not FileAccess.file_exists(path):
+		return {}
+	var data := _read_json_file(path)
+	if data.is_empty():
+		return {}
+	return {
+		"id": slot,
+		"name": str(data.get("name", slot.replace("slot_", "Save "))),
+		"timestamp": int(data.get("timestamp", 0)),
+		"map_id": str(data.get("map_id", "")),
+		"version": str(data.get("version", "")),
+	}
 
 func load_game(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 	if main_node == null:
@@ -69,6 +112,21 @@ func delete_save(slot: String = GameConfig.SAVE_SLOT_DEFAULT) -> bool:
 
 func set_main(node: Node) -> void:
 	main_node = node
+
+func _active_slot() -> String:
+	var session := get_node_or_null("/root/GameSession")
+	if session and session.save_slot != "":
+		return session.save_slot
+	return GameConfig.SAVE_SLOT_DEFAULT
+
+func _active_map_id() -> String:
+	var session := get_node_or_null("/root/GameSession")
+	if session:
+		return session.map_id
+	return ""
+
+func get_active_slot() -> String:
+	return _active_slot()
 
 func migrate_save(data: Dictionary) -> Dictionary:
 	var version: String = data.get("version", "0.0.0")
