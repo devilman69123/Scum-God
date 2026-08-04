@@ -177,6 +177,12 @@ static func _draw_building(canvas: CanvasItem, entity: SimEntity, pos: Vector2) 
 			canvas.draw_rect(Rect2(pos.x - 5, pos.y - 4, 10, 10), wall)
 			canvas.draw_rect(Rect2(pos.x - 6, pos.y - 5, 12, 3), roof)
 			canvas.draw_rect(Rect2(pos.x - 1, pos.y + 1, 2, 4), door)
+		"village_hq":
+			canvas.draw_rect(Rect2(pos.x - 7, pos.y - 2, 14, 12), wall)
+			canvas.draw_rect(Rect2(pos.x - 8, pos.y - 5, 16, 4), roof)
+			canvas.draw_rect(Rect2(pos.x - 2, pos.y + 4, 4, 6), door)
+			canvas.draw_rect(Rect2(pos.x - 5, pos.y - 1, 3, 3), Color("#ffe8a0", alpha))
+			canvas.draw_rect(Rect2(pos.x + 2, pos.y - 1, 3, 3), Color("#ffe8a0", alpha))
 		_:
 			canvas.draw_rect(Rect2(pos - Vector2(5, 5), Vector2(10, 10)), wall)
 

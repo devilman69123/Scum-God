@@ -122,6 +122,12 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 	var society := get_node_or_null("/root/SocietyManager")
 	if society and society.has_method("init_village"):
 		society.init_village(village)
+	if spawn_manager and spawn_manager.has_method("spawn_village_hq"):
+		var hq_pos := _find_hq_site(center)
+		if hq_pos != Vector2.INF:
+			var hq: SimEntity = spawn_manager.spawn_village_hq(hq_pos, village.id)
+			if hq:
+				add_building(village.id, hq.id)
 	pick_leader(village.id)
 	var chronicle := get_node_or_null("/root/ChronicleManager")
 	if chronicle:
@@ -130,6 +136,21 @@ func create_village(center: Vector2, founder_name: String = "") -> Village:
 
 func _dynasty() -> Node:
 	return get_node_or_null("/root/DynastyManager")
+
+func _find_hq_site(center: Vector2) -> Vector2:
+	if spawn_manager == null:
+		return center
+	if spawn_manager.can_place_building(center, 16.0):
+		return center
+	for r in range(1, 12):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var pos := center + Vector2(dx, dy)
+				if spawn_manager.can_place_building(pos, 16.0):
+					return pos
+	return Vector2.INF
 
 func pick_leader(village_id: int) -> int:
 	if not villages.has(village_id) or spawn_manager == null:

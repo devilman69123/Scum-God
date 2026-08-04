@@ -28,6 +28,17 @@
       "storage_capacity": 50,
       "build_cost": {"wood": 15},
       "build_time": 25.0
+    },
+    {
+      "id": "village_hq",
+      "name": "Village HQ",
+      "color": [0.55, 0.38, 0.22],
+      "size": 16,
+      "is_village_hq": true,
+      "warmth_bonus": 0.2,
+      "shelter_capacity": 8,
+      "build_cost": {"wood": 20},
+      "build_time": 40.0
     }
   ]
 }

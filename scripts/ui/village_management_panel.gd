@@ -1,0 +1,280 @@
+extends PanelContainer
+
+var village_manager: Node
+var _village_id: int = -1
+var _active_tab: int = 0
+
+var _title_label: Label
+var _tab_bar: HBoxContainer
+var _scroll: ScrollContainer
+var _content: VBoxContainer
+var _summary_label: Label
+
+const TABS := ["Society", "Skills"]
+
+func _ready() -> void:
+	visible = false
+	_build_shell()
+	var bus := get_node_or_null("/root/EventBus")
+	if bus:
+		bus.village_hq_clicked.connect(_on_village_hq_clicked)
+		bus.skill_unlocked.connect(_on_skill_changed)
+		bus.tech_unlocked.connect(_on_skill_changed)
+		bus.game_loaded.connect(_on_game_loaded)
+
+func setup(vm: Node) -> void:
+	village_manager = vm
+
+func open_for_village(village_id: int) -> void:
+	_village_id = village_id
+	visible = true
+	_refresh()
+
+func close_panel() -> void:
+	visible = false
+	_village_id = -1
+
+func _on_village_hq_clicked(village_id: int) -> void:
+	open_for_village(village_id)
+
+func _on_game_loaded(_slot: String) -> void:
+	close_panel()
+
+func _on_skill_changed(village_id: int, _skill_id: String) -> void:
+	if visible and village_id == _village_id:
+		_refresh()
+
+func _build_shell() -> void:
+	var margin := MarginContainer.new()
+	margin.name = "Margin"
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	add_child(margin)
+
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 6)
+	margin.add_child(root)
+
+	var title_row := HBoxContainer.new()
+	root.add_child(title_row)
+	_title_label = Label.new()
+	_title_label.text = "🏛 Village"
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(_title_label)
+	var close_btn := Button.new()
+	close_btn.text = "✕"
+	close_btn.pressed.connect(close_panel)
+	WorldboxTheme.style_button(close_btn)
+	title_row.add_child(close_btn)
+
+	_summary_label = Label.new()
+	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(_summary_label)
+
+	_tab_bar = HBoxContainer.new()
+	root.add_child(_tab_bar)
+	for i in TABS.size():
+		var tab_btn := Button.new()
+		tab_btn.text = TABS[i]
+		tab_btn.pressed.connect(_on_tab_pressed.bind(i))
+		WorldboxTheme.style_button(tab_btn)
+		_tab_bar.add_child(tab_btn)
+
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.custom_minimum_size = Vector2(220, 280)
+	root.add_child(_scroll)
+
+	_content = VBoxContainer.new()
+	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_theme_constant_override("separation", 4)
+	_scroll.add_child(_content)
+
+func _on_tab_pressed(index: int) -> void:
+	_active_tab = index
+	_refresh()
+
+func _refresh() -> void:
+	_clear_content()
+	_update_tab_styles()
+	var village: VillageManager.Village = _get_village()
+	if village == null:
+		_title_label.text = "🏛 Village"
+		_summary_label.text = "Village not found."
+		return
+
+	_title_label.text = "🏛 %s" % village.name
+	_summary_label.text = "Food %d · Wood %d · Tech %d" % [
+		int(village.stockpile.get("food", 0)),
+		int(village.stockpile.get("wood", 0)),
+		village.tech_points,
+	]
+
+	match _active_tab:
+		0:
+			_build_society_tab(village)
+		1:
+			_build_skills_tab(village)
+
+func _get_village() -> VillageManager.Village:
+	if village_manager == null or _village_id < 0:
+		return null
+	return village_manager.get_village(_village_id)
+
+func _clear_content() -> void:
+	for child in _content.get_children():
+		child.queue_free()
+
+func _update_tab_styles() -> void:
+	for i in _tab_bar.get_child_count():
+		var btn: Button = _tab_bar.get_child(i)
+		WorldboxTheme.style_button(btn)
+		if i == _active_tab:
+			btn.add_theme_color_override("font_color", WorldboxTheme.TEXT_GOLD)
+
+func _build_society_tab(village: VillageManager.Village) -> void:
+	var society := get_node_or_null("/root/SocietyManager")
+	if society == null:
+		_add_label("Society system unavailable.")
+		return
+
+	_add_section("Archetype")
+	var type_row := HBoxContainer.new()
+	_content.add_child(type_row)
+	var type_label := Label.new()
+	type_label.text = "Society"
+	type_row.add_child(type_label)
+	var type_pick := OptionButton.new()
+	type_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var selected_idx := 0
+	for i in society.get_society_types().size():
+		var entry: Dictionary = society.get_society_types()[i]
+		var type_id: String = entry.get("id", "")
+		type_pick.add_item(entry.get("name", type_id), i)
+		type_pick.set_item_metadata(i, type_id)
+		if type_id == village.society_type:
+			selected_idx = i
+	type_pick.select(selected_idx)
+	type_pick.item_selected.connect(func(idx: int):
+		EditorAPI.set_village_society_type(_village_id, str(type_pick.get_item_metadata(idx)))
+		_refresh()
+	)
+	type_row.add_child(type_pick)
+
+	var type_def: Dictionary = society.get_type_def(village.society_type)
+	if type_def.has("description"):
+		_add_label(str(type_def.get("description", "")))
+
+	var disposition := "Balanced"
+	if society.is_peaceful(village):
+		disposition = "Peaceful"
+	elif society.is_aggressive(village):
+		disposition = "Aggressive"
+	_add_label("Disposition: %s" % disposition)
+
+	_add_section("Priorities")
+	for key in society.get_priority_keys():
+		var pri_val: float = society.get_priority(village, key)
+		_add_slider_row(
+			key.capitalize(),
+			pri_val,
+			func(v, k = key): EditorAPI.set_village_priority(_village_id, k, v)
+		)
+
+func _build_skills_tab(village: VillageManager.Village) -> void:
+	var civ := get_node_or_null("/root/CivilizationManager")
+	if civ == null:
+		_add_label("Civilization system unavailable.")
+		return
+
+	_add_label("Tech points: %d" % village.tech_points)
+	_add_label("Unlocked: %d skills" % village.skills_unlocked.size())
+
+	for tree_entry in civ.get_trees():
+		var tree_id: String = tree_entry.get("id", "")
+		_add_section(tree_entry.get("name", tree_id))
+		_add_label(tree_entry.get("description", ""))
+		for skill_entry in civ.get_skills_by_tree(tree_id):
+			_build_skill_row(village, civ, skill_entry)
+
+func _build_skill_row(village: VillageManager.Village, civ: Node, skill_entry: Dictionary) -> void:
+	var sid: String = skill_entry.get("id", "")
+	var row := HBoxContainer.new()
+	_content.add_child(row)
+
+	var info := Label.new()
+	var prereqs: Array = skill_entry.get("prerequisites", [])
+	var prereq_text := ""
+	if not prereqs.is_empty():
+		prereq_text = " (needs %s)" % ", ".join(prereqs)
+	info.text = "%s [%d]%s" % [skill_entry.get("name", sid), int(skill_entry.get("cost", 0)), prereq_text]
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(info)
+
+	if village.has_skill(sid):
+		var done := Label.new()
+		done.text = "✓"
+		done.add_theme_color_override("font_color", WorldboxTheme.TEXT_GOLD)
+		row.add_child(done)
+		return
+
+	var research_btn := Button.new()
+	if civ.can_research(village, sid):
+		research_btn.text = "Research"
+		research_btn.pressed.connect(_on_research_pressed.bind(sid))
+	elif not civ.prerequisites_met(village, sid):
+		research_btn.text = "Locked"
+		research_btn.disabled = true
+	elif village.tech_points < int(skill_entry.get("cost", 0)):
+		research_btn.text = "Need pts"
+		research_btn.disabled = true
+	else:
+		research_btn.text = "Unavailable"
+		research_btn.disabled = true
+	WorldboxTheme.style_button(research_btn)
+	row.add_child(research_btn)
+
+func _on_research_pressed(skill_id: String) -> void:
+	var village: VillageManager.Village = _get_village()
+	var civ := get_node_or_null("/root/CivilizationManager")
+	if village == null or civ == null:
+		return
+	if civ.unlock_skill(village, skill_id, true):
+		_refresh()
+
+func _add_section(title: String) -> void:
+	var lbl := Label.new()
+	lbl.text = "[ %s ]" % title
+	lbl.add_theme_color_override("font_color", WorldboxTheme.TEXT_GOLD)
+	_content.add_child(lbl)
+
+func _add_label(text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_content.add_child(lbl)
+
+func _add_slider_row(label: String, value: float, apply: Callable) -> void:
+	var row := VBoxContainer.new()
+	_content.add_child(row)
+	var header := HBoxContainer.new()
+	row.add_child(header)
+	var lbl := Label.new()
+	lbl.text = "%s (%.0f%%)" % [label, value * 100.0]
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(lbl)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.set_value_no_signal(value)
+	slider.value_changed.connect(func(v: float):
+		apply.call(v)
+		lbl.text = "%s (%.0f%%)" % [label, v * 100.0]
+	)
+	WorldboxTheme.style_slider(slider)
+	row.add_child(slider)

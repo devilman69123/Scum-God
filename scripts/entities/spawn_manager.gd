@@ -929,6 +929,22 @@ func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> 
 	EventBus.entity_spawned.emit(entity.id)
 	return entity
 
+func is_village_hq_building(building_id: String) -> bool:
+	if not building_defs.has(building_id):
+		return false
+	return bool(building_defs[building_id].get("is_village_hq", false))
+
+func spawn_village_hq(pos: Vector2, village_id: int) -> SimEntity:
+	var entity := spawn_building("village_hq", pos, village_id)
+	if entity == null:
+		return null
+	entity.completed = true
+	entity.build_progress = entity.build_time
+	var wx := int(pos.x)
+	var wy := int(pos.y)
+	EventBus.building_completed.emit(entity.building_type, wx, wy)
+	return entity
+
 func kill_entity(entity: SimEntity, cause: String) -> void:
 	_kill_entity(entity, cause)
 

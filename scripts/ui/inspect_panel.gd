@@ -1,28 +1,35 @@
 extends PanelContainer
 
 var inspect_label: RichTextLabel
+var manage_btn: Button
 var world_manager: Node2D
 var spawn_manager: Node2D
 var village_manager: Node
 var editor_panel: PanelContainer
+var village_management_panel: PanelContainer
 var _last_entity_id: int = -1
 var _last_tile: Vector2i = Vector2i(-1, -1)
+var _last_hq_village_id: int = -1
 
 func _ready() -> void:
 	visible = false
 	inspect_label = $MarginContainer/VBox/InspectText
 	var edit_btn: Button = $MarginContainer/VBox/EditBtn
+	manage_btn = $MarginContainer/VBox/ManageBtn
 	if edit_btn:
 		edit_btn.pressed.connect(_on_edit_pressed)
+	if manage_btn:
+		manage_btn.pressed.connect(_on_manage_pressed)
 	EventBus.inspect_tile.connect(_on_inspect_tile)
 	EventBus.inspect_entity.connect(_on_inspect_entity)
 	EventBus.entity_died.connect(_on_entity_died)
 
-func setup(wm: Node2D, sm: Node2D, vm: Node = null, editor: PanelContainer = null) -> void:
+func setup(wm: Node2D, sm: Node2D, vm: Node = null, editor: PanelContainer = null, village_mgmt: PanelContainer = null) -> void:
 	world_manager = wm
 	spawn_manager = sm
 	village_manager = vm
 	editor_panel = editor
+	village_management_panel = village_mgmt
 	if village_manager == null and sm and sm.get("village_manager"):
 		village_manager = sm.village_manager
 
@@ -44,6 +51,9 @@ func _on_inspect_tile(world_x: int, world_y: int) -> void:
 	inspect_label.text = text
 	_last_tile = Vector2i(world_x, world_y)
 	_last_entity_id = -1
+	_last_hq_village_id = -1
+	if manage_btn:
+		manage_btn.visible = false
 	visible = true
 
 func _on_inspect_entity(entity_id: int) -> void:
@@ -55,6 +65,10 @@ func _on_inspect_entity(entity_id: int) -> void:
 		return
 	var entity: SimEntity = entities[entity_id]
 	var text: String = entity.summarize(village_manager)
+	_last_hq_village_id = -1
+	if entity.is_building() and spawn_manager and spawn_manager.is_village_hq_building(entity.building_type) and entity.village_id >= 0:
+		_last_hq_village_id = entity.village_id
+		text += "\n\nClick Manage Village to set society and skills."
 	if entity.is_human():
 		if entity.dynasty_id >= 0:
 			var dynasty_mgr := get_node_or_null("/root/DynastyManager")
@@ -68,7 +82,17 @@ func _on_inspect_entity(entity_id: int) -> void:
 	inspect_label.text = text
 	_last_entity_id = entity_id
 	_last_tile = Vector2i(-1, -1)
+	if manage_btn:
+		manage_btn.visible = _last_hq_village_id >= 0
 	visible = true
+
+func _on_manage_pressed() -> void:
+	if _last_hq_village_id < 0:
+		return
+	if village_management_panel == null:
+		village_management_panel = get_tree().root.get_node_or_null("Main/HUD/VillageManagementPanel")
+	if village_management_panel and village_management_panel.has_method("open_for_village"):
+		village_management_panel.open_for_village(_last_hq_village_id)
 
 func _on_edit_pressed() -> void:
 	if editor_panel == null:
@@ -156,3 +180,6 @@ func _format_village_relations(village_id: int) -> String:
 
 func hide_panel() -> void:
 	visible = false
+	_last_hq_village_id = -1
+	if manage_btn:
+		manage_btn.visible = false

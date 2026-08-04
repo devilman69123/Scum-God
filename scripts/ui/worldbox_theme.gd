@@ -23,6 +23,7 @@ static func apply_to_hud(hud: CanvasLayer) -> void:
 	_style_wood_panel(hud.get_node("ChroniclePanel"))
 	_style_wood_panel(hud.get_node("DiplomacyPanel"))
 	_style_wood_panel(hud.get_node("EditorPanel"))
+	_style_wood_panel(hud.get_node("VillageManagementPanel"))
 	_style_wood_panel(hud.get_node("InspectPanel"))
 
 	for path in ["TopInfo/Margin/HBox/PopLabel", "TopInfo/Margin/HBox/TimeLabel", "TopInfo/Margin/HBox/ToolLabel"]:

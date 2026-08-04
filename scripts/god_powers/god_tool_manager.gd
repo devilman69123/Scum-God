@@ -191,6 +191,8 @@ func _inspect_at_screen(screen_pos: Vector2) -> void:
 	if spawn_manager:
 		var entity: SimEntity = spawn_manager.get_entity_at(Vector2(world_pos))
 		if entity:
+			if spawn_manager.is_village_hq_building(entity.building_type) and entity.village_id >= 0:
+				EventBus.village_hq_clicked.emit(entity.village_id)
 			EventBus.inspect_entity.emit(entity.id)
 
 func apply_tool_at(world_x: int, world_y: int) -> void:

@@ -48,6 +48,7 @@ func _initialize() -> void:
 		"HUD/BrushPanel/Margin/VBox/BrushRadius",
 		"HUD/InspectPanel/MarginContainer/VBox/InspectText",
 		"HUD/DiplomacyPanel/Margin/VBox/DiplomacyText",
+		"HUD/VillageManagementPanel",
 		"HUD/RadialMenu", "HUD/ChroniclePanel", "HUD/VoidBackground",
 	]
 	for p in node_paths:

@@ -65,6 +65,7 @@ func _seed_starter_content() -> void:
 		spawn_manager.spawn_entity("FOOD", spawn_pos + Vector2(randf_range(-12, 12), randf_range(-12, 12)))
 
 	var village: VillageManager.Village = village_manager.create_village(spawn_pos)
+
 	var hut_pos := _find_building_site_near(spawn_pos + Vector2(5, 3), 32, "hut")
 	if hut_pos != Vector2.INF:
 		var hut: SimEntity = spawn_manager.spawn_building("hut", hut_pos, village.id)
