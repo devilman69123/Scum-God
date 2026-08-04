@@ -60,11 +60,10 @@ func set_village_era(village: VillageManager.Village, era_id: String) -> void:
 	var old_level: int = get_village_era_level(village)
 	village.era_id = era_id
 	var new_level: int = get_village_era_level(village)
+	_apply_era_unlocks(village, new_level)
+	village.era_xp = maxi(village.era_xp, int(get_era_def(era_id).get("xp_required", 0)))
 	if new_level > old_level:
-		_apply_era_unlocks(village, new_level)
-		var next: Dictionary = get_next_era(village)
-		if not next.is_empty():
-			village.era_xp = maxi(village.era_xp, int(next.get("xp_required", 0)))
+		_notify_era_advanced(village, era_id)
 
 func add_xp(village: VillageManager.Village, amount: int) -> void:
 	if village == null or amount <= 0:
@@ -116,17 +115,17 @@ func _advance_to_era(village: VillageManager.Village, era_id: String) -> void:
 	var def: Dictionary = get_era_def(era_id)
 	if def.is_empty():
 		return
-	var old_name: String = get_era_name(village.era_id)
 	village.era_id = era_id
 	_apply_era_unlocks(village, int(def.get("level", 0)))
+	_notify_era_advanced(village, era_id)
+
+func _notify_era_advanced(village: VillageManager.Village, era_id: String) -> void:
 	var bus := get_node_or_null("/root/EventBus")
 	if bus and bus.has_signal("era_advanced"):
 		bus.era_advanced.emit(village.id, era_id)
 	var chronicle := get_node_or_null("/root/ChronicleManager")
 	if chronicle and chronicle.has_method("log_custom"):
 		chronicle.log_custom("%s enters the %s!" % [village.name, get_era_name(era_id)])
-	if bus and bus.has_signal("chronicle_entry_added"):
-		pass
 
 func _apply_era_unlocks(village: VillageManager.Village, up_to_level: int) -> void:
 	for level in range(up_to_level + 1):

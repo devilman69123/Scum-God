@@ -37,6 +37,16 @@ func _initialize() -> void:
 	if era.skill_available_in_era(iron, village):
 		errors.append("Stone age village should not access iron_weapons")
 
+	var village2: VillageManager.Village = vm.create_village(Vector2(40, 40), "EraTest")
+	var starter_level: int = era.get_village_era_level(village)
+	era.set_village_era(village2, "bronze_age")
+	if era.get_village_era_level(village2) != 2:
+		errors.append("Manual set_village_era should set bronze age on one village")
+	if era.get_village_era_level(village) != starter_level:
+		errors.append("Setting another village's era should not change unrelated villages")
+	if "crop_corn" not in village2.skills_researchable:
+		errors.append("Bronze age village should unlock crop_corn research")
+
 	village.era_xp = 100
 	era.sync_era_progress(village)
 	if era.get_village_era_level(village) < 3:

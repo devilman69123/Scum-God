@@ -174,7 +174,35 @@ func _build_era_tab(village: VillageManager.Village) -> void:
 	_add_label("%s" % era.get_era_name(village.era_id))
 	if def.has("description"):
 		_add_label(str(def.get("description", "")))
-	_add_label("Era XP: %d" % village.era_xp)
+
+	_add_section("Set Era")
+	var era_row := HBoxContainer.new()
+	_content.add_child(era_row)
+	var era_label := Label.new()
+	era_label.text = "Era"
+	era_row.add_child(era_label)
+	var era_pick := OptionButton.new()
+	era_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var selected_era_idx := 0
+	for i in era.get_eras().size():
+		var entry: Dictionary = era.get_eras()[i]
+		var era_id: String = entry.get("id", "")
+		era_pick.add_item(entry.get("name", era_id), i)
+		era_pick.set_item_metadata(i, era_id)
+		if era_id == village.era_id:
+			selected_era_idx = i
+	era_pick.select(selected_era_idx)
+	era_pick.item_selected.connect(func(idx: int):
+		EditorAPI.set_village_era(_village_id, str(era_pick.get_item_metadata(idx)))
+		_refresh()
+	)
+	era_row.add_child(era_pick)
+	_add_spin_row("Era XP", village.era_xp, 0, 999, func(v: int):
+		EditorAPI.set_village_era_xp(_village_id, v)
+		_refresh()
+	)
+	_add_label("Each village has its own era. Changing era here affects only this settlement.")
+
 	var next: Dictionary = era.get_next_era(village)
 	if next.is_empty():
 		_add_label("This village has reached the final era.")
@@ -368,6 +396,24 @@ func _add_label(text: String) -> void:
 	lbl.text = text
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(lbl)
+
+func _add_spin_row(label: String, value: int, min_value: int, max_value: int, apply: Callable) -> void:
+	var row := HBoxContainer.new()
+	_content.add_child(row)
+	var lbl := Label.new()
+	lbl.text = label
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lbl)
+	var spin := SpinBox.new()
+	spin.min_value = min_value
+	spin.max_value = max_value
+	spin.step = 1
+	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spin.set_value_no_signal(value)
+	spin.value_changed.connect(func(v: float):
+		apply.call(int(v))
+	)
+	row.add_child(spin)
 
 func _add_slider_row(label: String, value: float, apply: Callable) -> void:
 	var row := VBoxContainer.new()
