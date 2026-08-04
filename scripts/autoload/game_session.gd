@@ -24,7 +24,7 @@ func begin_new_game(slot: String, display_name: String, map: String = "", seed: 
 	save_display_name = display_name
 	map_id = map
 	world_seed = seed
-	skip_starter_content = false
+	skip_starter_content = true
 
 func begin_load_game(slot: String) -> void:
 	reset()
