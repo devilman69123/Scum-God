@@ -22,6 +22,7 @@ func _build_ui() -> void:
 	vbox.get_parent().get_parent().custom_minimum_size = Vector2(520, 620)
 
 	MenuUI.add_label(vbox, "New Game")
+	MenuUI.add_label(vbox, "Empty worlds start barren — use god tools to spawn life.")
 	_name_edit = MenuUI.add_line_edit_row(vbox, "Name", "New World")
 	_seed_edit = MenuUI.add_line_edit_row(vbox, "Seed", "")
 	_map_option = _add_map_option_row(vbox, "Map")

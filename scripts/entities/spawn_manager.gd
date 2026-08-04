@@ -213,6 +213,9 @@ func _ai_tick(dt: float) -> void:
 		var entity: SimEntity = entities[id]
 		if not entity.alive or not entity.is_mobile():
 			continue
+		if entity.is_human():
+			_ai_decide(entity, dt)
+			continue
 		var dist_sq := entity.position.distance_squared_to(cam_center)
 		candidates.append({"id": id, "dist_sq": dist_sq})
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -224,7 +227,7 @@ func _ai_tick(dt: float) -> void:
 		var entity: SimEntity = entities[entry["id"]]
 		var use_full_ai := full_count < full_cap and float(entry["dist_sq"]) <= full_radius_sq
 		if use_full_ai:
-			_ai_decide(entity, dt)
+			_ai_animal_decide(entity, dt)
 			full_count += 1
 		else:
 			_ai_wander_only(entity, dt)
@@ -250,6 +253,10 @@ func _update_needs(entity: SimEntity, dt: float) -> void:
 			if entity.position.distance_to(home.position) < 12.0:
 				entity.warmth = minf(entity.warmth + home.warmth_bonus * dt, 1.0)
 
+	if entity.is_human() and entity.village_id >= 0:
+		if entity.hunger > 0.8 or entity.thirst > 0.82:
+			_try_village_stockpile_rations(entity, 0.45, 0.3)
+
 	if entity.hunger >= GameConfig.HUNGER_DEATH_THRESHOLD:
 		_kill_entity(entity, "starvation")
 	elif entity.thirst >= GameConfig.THIRST_DEATH_THRESHOLD:
@@ -270,7 +277,18 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 	if not entity.is_human():
 		_ai_animal_decide(entity, dt)
 		return
+	if entity.village_id >= 0 and village_manager:
+		var home: VillageManager.Village = village_manager.get_village(entity.village_id)
+		if home and (entity.hunger > 0.6 or entity.thirst > 0.55):
+			var reach: float = home.territory_radius
+			if home.has_law("communal_stores"):
+				reach = home.territory_radius * 2.5
+			if entity.position.distance_to(home.center) > reach * 0.45:
+				_move_toward(entity, home.center, dt)
+				return
 	if entity.thirst > 0.5:
+		if _try_village_stockpile_rations(entity, 0.0, 0.35):
+			return
 		var water := _find_nearest_water(entity)
 		if water != Vector2.INF:
 			_move_toward(entity, water, dt)
@@ -285,16 +303,11 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 			_move_toward(entity, food.position, dt)
 			if entity.position.distance_to(food.position) < 4.0:
 				entity.hunger = maxf(entity.hunger - 0.4, 0.0)
+				entity.thirst = maxf(entity.thirst - food.hydration * 0.5, 0.0)
 				_remove_entity(food_id)
 			return
-		# Try village stockpile if no loose food and near the village
-		if entity.village_id >= 0 and village_manager:
-			var village: VillageManager.Village = village_manager.get_village(entity.village_id)
-			if village and entity.position.distance_to(village.center) < village.territory_radius:
-				var withdrawn: int = village_manager.withdraw(entity.village_id, "food", 1)
-				if withdrawn > 0:
-					entity.hunger = maxf(entity.hunger - 0.4, 0.0)
-					return
+		if _try_village_stockpile_rations(entity, 0.4, 0.15):
+			return
 		if _can_village_fish(entity.village_id) and _try_fish_personal(entity, dt):
 			return
 
@@ -580,12 +593,18 @@ func _village_ai_tick() -> void:
 			continue
 		if member_count < int(social.config.get("raid_min_members", 2)):
 			continue
+		if get_human_count() < int(social.config.get("raid_world_min_population", 12)):
+			continue
+		var grace: int = int(social.config.get("raid_grace_ticks", 1200))
+		var small_grace: int = int(social.config.get("raid_grace_small_ticks", 2400))
+		var grace_limit: int = small_grace if member_count < 8 else grace
+		if grace_limit > 0 and sim_tick_count - village.founded_at_tick < grace_limit:
+			continue
 		var food_need: int = int(social.config.get("raid_food_need_threshold", 8))
 		var food_mult: float = society.get_raid_food_threshold_mult(village) if society else 1.0
 		var food_stock: int = int(village.stockpile.get("food", 0))
 		if food_stock >= int(food_need * food_mult):
-			if society == null or not society.is_aggressive(village):
-				continue
+			continue
 		if society and randf() > society.get_raid_chance(village):
 			continue
 		var target_id: int = social.find_raid_target(vid, village_manager)
@@ -887,12 +906,36 @@ func _find_nearest_tree(entity: SimEntity) -> int:
 		func(other: SimEntity) -> bool: return other.entity_type == SimEntity.EntityType.TREE
 	)
 
+func _try_village_stockpile_rations(entity: SimEntity, hunger_relief: float, thirst_relief: float) -> bool:
+	if hunger_relief <= 0.0 and thirst_relief <= 0.0:
+		return false
+	if entity.village_id < 0 or village_manager == null:
+		return false
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	if village == null:
+		return false
+	var communal: bool = village.has_law("communal_stores")
+	if not communal and entity.position.distance_to(village.center) > village.territory_radius:
+		return false
+	if int(village.stockpile.get("food", 0)) <= 0:
+		return false
+	var withdrawn: int = village_manager.withdraw(entity.village_id, "food", 1)
+	if withdrawn <= 0:
+		return false
+	if hunger_relief > 0.0:
+		entity.hunger = maxf(entity.hunger - hunger_relief, 0.0)
+	if thirst_relief > 0.0:
+		entity.thirst = maxf(entity.thirst - thirst_relief, 0.0)
+	return true
+
 func _find_nearest_water(entity: SimEntity) -> Vector2:
 	if world_manager == null:
 		return Vector2.INF
 	var best: Vector2 = Vector2.INF
 	var best_dist := INF
 	var search_radius := GameConfig.water_search_radius
+	if entity.is_human() and entity.village_id >= 0:
+		search_radius = int(search_radius * 1.35)
 	var ex := int(entity.position.x)
 	var ey := int(entity.position.y)
 	for dy in range(-search_radius, search_radius + 1):
