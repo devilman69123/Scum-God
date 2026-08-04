@@ -28,7 +28,12 @@ static func get_tool_icon(tool_index: int) -> Texture2D:
 		14: _draw_hut(img)
 		15: _draw_farm(img)
 		16: _draw_granary(img)
-		_: _draw_unknown(img)
+		17: _draw_dock(img)
+		18: _draw_boatyard_icon(img)
+		19: _draw_workshop_icon(img)
+		20: _draw_tower_icon(img)
+		21: _draw_market_icon(img)
+		_: _draw_hut(img)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[key] = tex
 	return tex
@@ -241,6 +246,35 @@ static func _draw_granary(img: Image) -> void:
 	_rect(img, 7, 9, 10, 2, roof)
 	_rect(img, 9, 13, 2, 4, Color("#4a3018"))
 	_rect(img, 13, 13, 2, 4, Color("#4a3018"))
+
+static func _draw_dock(img: Image) -> void:
+	var wood := Color("#5a7088")
+	var plank := Color("#6a8098")
+	_rect(img, 6, 14, 12, 3, wood)
+	_rect(img, 7, 11, 10, 3, plank)
+	_rect(img, 10, 8, 4, 3, Color("#4a6078"))
+
+static func _draw_boatyard_icon(img: Image) -> void:
+	var wood := Color("#8a6848")
+	_rect(img, 7, 12, 10, 5, wood)
+	_rect(img, 8, 9, 8, 3, Color("#6a5038"))
+	_rect(img, 11, 13, 2, 3, Color("#4a3018"))
+
+static func _draw_workshop_icon(img: Image) -> void:
+	_rect(img, 7, 12, 10, 6, Color("#6a5040"))
+	_rect(img, 8, 9, 8, 3, Color("#5a4030"))
+	_rect(img, 10, 13, 2, 4, Color("#4a3018"))
+
+static func _draw_tower_icon(img: Image) -> void:
+	_rect(img, 10, 8, 4, 10, Color("#9a9a98"))
+	_rect(img, 9, 7, 6, 2, Color("#7a7a78"))
+	_rect(img, 11, 10, 2, 2, Color("#4a6078"))
+
+static func _draw_market_icon(img: Image) -> void:
+	_rect(img, 6, 12, 12, 5, Color("#9a7848"))
+	_rect(img, 7, 9, 10, 3, Color("#6b4a30"))
+	_rect(img, 8, 13, 3, 3, Color("#4a3018"))
+	_rect(img, 13, 13, 3, 3, Color("#4a3018"))
 
 static func _draw_home(img: Image) -> void:
 	var gold := Color("#e8c048")

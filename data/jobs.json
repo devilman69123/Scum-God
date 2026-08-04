@@ -10,6 +10,7 @@
     "farmer",
     "gatherer",
     "fisher",
+    "shipwright",
     "hunter",
     "builder",
     "blacksmith",
@@ -25,6 +26,7 @@
     "farmer": {"key": "farming", "weight": 0.4},
     "gatherer": {"key": "collecting", "weight": 0.35},
     "fisher": {"key": "hunting", "weight": 0.22},
+    "shipwright": {"key": "building", "weight": 0.12},
     "hunter": {"key": "hunting", "weight": 0.3},
     "builder": {"key": "building", "weight": 0.2},
     "blacksmith": {"key": "building", "weight": 0.08},
@@ -75,6 +77,14 @@
       "work": "fish",
       "required_skills": ["fishing"],
       "description": "Catches fish along rivers and shores."
+    },
+    {
+      "id": "shipwright",
+      "name": "Shipwright",
+      "work": "boat_build",
+      "required_skills": ["boat_craft"],
+      "min_wood": 4,
+      "description": "Builds fishing boats at the boatyard."
     },
     {
       "id": "hunter",

@@ -171,6 +171,66 @@
       "effects": {"can_build": "granary"}
     },
     {
+      "id": "build_fishing_dock",
+      "name": "Dock Construction",
+      "tree": "ability",
+      "era_level": 1,
+      "cost": 6,
+      "prerequisites": ["fishing"],
+      "description": "Tribe may build fishing docks along shores.",
+      "effects": {"can_build": "fishing_dock"}
+    },
+    {
+      "id": "build_boatyard",
+      "name": "Boatyard Plans",
+      "tree": "ability",
+      "era_level": 2,
+      "cost": 9,
+      "prerequisites": ["build_fishing_dock", "storage_1"],
+      "description": "Tribe may construct boatyards for shipbuilding.",
+      "effects": {"can_build": "boatyard"}
+    },
+    {
+      "id": "boat_craft",
+      "name": "Boat Crafting",
+      "tree": "ability",
+      "era_level": 2,
+      "cost": 8,
+      "prerequisites": ["build_boatyard"],
+      "description": "Shipwrights can build fishing boats at the boatyard.",
+      "effects": {"enables_boat": true}
+    },
+    {
+      "id": "build_workshop",
+      "name": "Workshop Plans",
+      "tree": "ability",
+      "era_level": 3,
+      "cost": 10,
+      "prerequisites": ["smithing_1"],
+      "description": "Tribe may construct blacksmith workshops.",
+      "effects": {"can_build": "workshop"}
+    },
+    {
+      "id": "build_watchtower",
+      "name": "Fortification",
+      "tree": "ability",
+      "era_level": 3,
+      "cost": 9,
+      "prerequisites": ["iron_weapons"],
+      "description": "Tribe may construct watchtowers.",
+      "effects": {"can_build": "watchtower"}
+    },
+    {
+      "id": "build_market",
+      "name": "Market Square",
+      "tree": "ability",
+      "era_level": 3,
+      "cost": 11,
+      "prerequisites": ["trade_1"],
+      "description": "Tribe may construct trade markets.",
+      "effects": {"can_build": "market"}
+    },
+    {
       "id": "raid_warfare",
       "name": "Raid Tactics",
       "tree": "ability",

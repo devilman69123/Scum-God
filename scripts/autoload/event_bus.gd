@@ -24,6 +24,7 @@ signal chronicle_entry_added(year: int, text: String)
 
 # UI events
 signal tool_changed(tool_name: String)
+signal tool_feedback(message: String)
 signal inspect_tile(world_x: int, world_y: int)
 signal inspect_entity(entity_id: int)
 signal village_hq_clicked(village_id: int)

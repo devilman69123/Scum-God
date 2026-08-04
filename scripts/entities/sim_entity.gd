@@ -37,6 +37,9 @@ var warmth_bonus: float = 0.0
 var shelter_capacity: int = 0
 var food_output: float = 0.0
 var storage_capacity: int = 0
+var production_progress: float = 0.0
+var production_time: float = 0.0
+var production_unit: String = ""
 var occupants: Array = []
 
 # Rates from spawn table
@@ -69,6 +72,9 @@ func is_crop_mature() -> bool:
 
 func is_mobile() -> bool:
 	return entity_type in [EntityType.HUMAN, EntityType.ANIMAL]
+
+func is_boat() -> bool:
+	return entity_type == EntityType.ANIMAL and subtype == "fishing_boat"
 
 func get_world_pos() -> Vector2i:
 	return Vector2i(int(position.x), int(position.y))

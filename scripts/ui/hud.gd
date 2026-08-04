@@ -4,7 +4,7 @@ const CATEGORIES := [
 	{"name": "Main", "tools": []},
 	{"name": "Terrain", "tools": [0, 1, 2, 3]},
 	{"name": "Life", "tools": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13]},
-	{"name": "Build", "tools": [14, 15, 16]},
+	{"name": "Build", "tools": []},
 ]
 
 const MAIN_ACTIONS := [
@@ -73,6 +73,7 @@ func _ready() -> void:
 	pause_btn.pressed.connect(_on_pause_pressed)
 	speed_btn.pressed.connect(_on_speed_cycle_pressed)
 	EventBus.tool_changed.connect(_on_tool_changed)
+	EventBus.tool_feedback.connect(_on_tool_feedback)
 	EventBus.chronicle_entry_added.connect(_on_chronicle_entry)
 	EventBus.sim_speed_changed.connect(_on_speed_changed)
 	EventBus.sim_paused.connect(_on_sim_paused)
@@ -263,7 +264,10 @@ func _rebuild_power_grid() -> void:
 			_setup_action_button(action["id"], action["icon"])
 	else:
 		var cat: Dictionary = CATEGORIES[_current_category]
-		for tool_idx in cat["tools"]:
+		var tool_list: Array = cat["tools"]
+		if _current_category == 3 and god_tool_manager and god_tool_manager.has_method("get_build_tool_indices"):
+			tool_list = god_tool_manager.get_build_tool_indices()
+		for tool_idx in tool_list:
 			if god_tool_manager and tool_idx < god_tool_manager.tools.size():
 				_setup_power_button(tool_idx)
 
@@ -291,7 +295,12 @@ func _update_power_scroll_visibility() -> void:
 	power_scroll.visible = (not ScreenLayout.is_compact(_layout_mode)) or _current_category == 0
 
 func _sync_category_for_tool(tool_index: int) -> void:
-	for i in range(1, CATEGORIES.size()):
+	if god_tool_manager and god_tool_manager.has_method("get_build_tool_indices"):
+		if tool_index in god_tool_manager.get_build_tool_indices():
+			_current_category = 3
+			_update_category_tab_styles()
+			return
+	for i in range(1, CATEGORIES.size() - 1):
 		if tool_index in CATEGORIES[i]["tools"]:
 			_current_category = i
 			_update_category_tab_styles()
@@ -515,6 +524,9 @@ func _on_tool_changed(tool_name: String) -> void:
 	if god_tool_manager:
 		_selected_tool_index = god_tool_manager.current_tool_index
 		_update_power_selection_styles()
+
+func _on_tool_feedback(message: String) -> void:
+	tool_label.text = message
 
 func _toggle_chronicle() -> void:
 	chronicle_panel.visible = not chronicle_panel.visible

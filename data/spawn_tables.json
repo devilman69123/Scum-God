@@ -128,6 +128,16 @@
       "walkable": false
     },
     {
+      "type": "BOAT",
+      "name": "Fishing Boat",
+      "category": "boat",
+      "subtype": "fishing_boat",
+      "color": [0.55, 0.42, 0.28],
+      "size": 6,
+      "max_health": 40,
+      "speed": 22.0
+    },
+    {
       "type": "ITEM",
       "name": "Item",
       "category": "item",

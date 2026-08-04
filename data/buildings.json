@@ -30,11 +30,64 @@
       "build_time": 25.0
     },
     {
+      "id": "fishing_dock",
+      "name": "Fishing Dock",
+      "color": [0.35, 0.42, 0.55],
+      "size": 14,
+      "build_cost": {"wood": 12},
+      "build_time": 25.0,
+      "job": "fisher",
+      "requires_water_adjacent": true,
+      "fish_yield_bonus": 1
+    },
+    {
+      "id": "boatyard",
+      "name": "Boatyard",
+      "color": [0.48, 0.38, 0.28],
+      "size": 16,
+      "build_cost": {"wood": 18},
+      "build_time": 35.0,
+      "job": "shipwright",
+      "requires_water_adjacent": true,
+      "produces_unit": "boat",
+      "unit_build_time": 45.0
+    },
+    {
+      "id": "workshop",
+      "name": "Workshop",
+      "color": [0.55, 0.42, 0.32],
+      "size": 14,
+      "build_cost": {"wood": 16},
+      "build_time": 30.0,
+      "job": "blacksmith",
+      "warmth_bonus": 0.15
+    },
+    {
+      "id": "watchtower",
+      "name": "Watchtower",
+      "color": [0.5, 0.48, 0.45],
+      "size": 12,
+      "build_cost": {"wood": 14},
+      "build_time": 28.0,
+      "job": "soldier"
+    },
+    {
+      "id": "market",
+      "name": "Market",
+      "color": [0.68, 0.52, 0.34],
+      "size": 16,
+      "build_cost": {"wood": 20},
+      "build_time": 32.0,
+      "job": "trader",
+      "storage_capacity": 20
+    },
+    {
       "id": "village_hq",
       "name": "Village HQ",
       "color": [0.55, 0.38, 0.22],
       "size": 16,
       "is_village_hq": true,
+      "god_placeable": false,
       "warmth_bonus": 0.2,
       "shelter_capacity": 8,
       "build_cost": {"wood": 20},

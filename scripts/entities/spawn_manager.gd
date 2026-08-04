@@ -348,6 +348,10 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 			if entity.village_id >= 0:
 				_do_builder_work(entity, dt)
 			return
+		"boat_build":
+			if entity.village_id >= 0:
+				_do_boat_build_work(entity, dt)
+			return
 		"smith":
 			if entity.village_id >= 0:
 				_do_blacksmith_work(entity, dt)
@@ -576,6 +580,21 @@ func _footprint_tiles_blocked(pos: Vector2, building_size: float, ignore_id: int
 func can_place_building(pos: Vector2, building_size: float) -> bool:
 	return not _footprint_tiles_blocked(pos, building_size)
 
+func can_place_building_type(building_id: String, pos: Vector2) -> bool:
+	if not building_defs.has(building_id):
+		return false
+	var def: Dictionary = building_defs[building_id]
+	var building_size: float = def.get("size", 12)
+	if _footprint_tiles_blocked(pos, building_size):
+		return false
+	if bool(def.get("requires_water_adjacent", false)):
+		if not _has_adjacent_water(int(pos.x), int(pos.y)):
+			return false
+	return true
+
+func get_building_defs() -> Dictionary:
+	return building_defs
+
 func _find_nearest_food(entity: SimEntity) -> int:
 	return _spatial_grid.query_nearest_id(
 		entity.position,
@@ -639,6 +658,11 @@ func _has_adjacent_water(wx: int, wy: int) -> bool:
 func _find_nearest_fishing_spot(entity: SimEntity) -> Vector2:
 	if world_manager == null:
 		return Vector2.INF
+	var dock: SimEntity = _find_nearest_fishing_dock(entity.village_id, entity.position)
+	if dock:
+		var dock_spot := _find_walkable_adjacent_to_water(int(dock.position.x), int(dock.position.y), 3)
+		if dock_spot != Vector2.INF:
+			return dock_spot
 	var best: Vector2 = Vector2.INF
 	var best_dist := INF
 	var search_radius := GameConfig.water_search_radius
@@ -674,12 +698,36 @@ func _fish_cooldown_ready(entity_id: int) -> bool:
 func _mark_fish_cooldown(entity_id: int) -> void:
 	fish_cooldowns[entity_id] = sim_tick_count
 
-func _fish_yield(entity: SimEntity, job_id: String = "fisher") -> int:
+func _fish_yield(entity: SimEntity, job_id: String = "fisher", at_dock: bool = false) -> int:
 	var jobs := _jobs()
 	var amount: int = GameConfig.FISH_FOOD_YIELD
 	if jobs:
 		amount = maxi(1, int(round(float(amount) * jobs.get_level_multiplier(entity, job_id))))
+	if at_dock:
+		amount += 1
+	if entity.village_id >= 0 and _village_boat_count(entity.village_id) > 0:
+		amount += 1
 	return amount
+
+func _is_fishing_at_dock(entity: SimEntity, spot: Vector2) -> bool:
+	var dock: SimEntity = _find_nearest_fishing_dock(entity.village_id, entity.position)
+	if dock == null:
+		return false
+	return dock.position.distance_to(spot) <= 6.0
+
+func _find_walkable_adjacent_to_water(center_x: int, center_y: int, radius: int) -> Vector2:
+	for r in range(radius + 1):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var wx := center_x + dx
+				var wy := center_y + dy
+				if not is_position_walkable(wx, wy):
+					continue
+				if _has_adjacent_water(wx, wy):
+					return Vector2(wx, wy)
+	return Vector2.INF
 
 func _try_fish_personal(entity: SimEntity, dt: float) -> bool:
 	var spot: Vector2 = _find_nearest_fishing_spot(entity)
@@ -710,7 +758,7 @@ func _do_fish_work(entity: SimEntity, dt: float) -> void:
 		return
 	if village_manager == null or entity.village_id < 0:
 		return
-	var added: int = village_manager.deposit(entity.village_id, "food", _fish_yield(entity, "fisher"))
+	var added: int = village_manager.deposit(entity.village_id, "food", _fish_yield(entity, "fisher", _is_fishing_at_dock(entity, spot)))
 	if added > 0:
 		_mark_fish_cooldown(entity.id)
 		_award_job_xp(entity, "fisher")
@@ -819,6 +867,101 @@ func _find_nearest_animal(entity: SimEntity) -> int:
 		72.0,
 		func(other: SimEntity) -> bool: return other.entity_type == SimEntity.EntityType.ANIMAL and other.alive
 	)
+
+func _find_nearest_completed_building(village_id: int, building_type: String, from_pos: Vector2) -> SimEntity:
+	var best: SimEntity = null
+	var best_dist := INF
+	for id in entities:
+		var building: SimEntity = entities[id]
+		if not building.is_building() or not building.completed or building.village_id != village_id:
+			continue
+		if building.building_type != building_type:
+			continue
+		var dist := from_pos.distance_to(building.position)
+		if dist < best_dist:
+			best_dist = dist
+			best = building
+	return best
+
+func _find_nearest_fishing_dock(village_id: int, from_pos: Vector2) -> SimEntity:
+	return _find_nearest_completed_building(village_id, "fishing_dock", from_pos)
+
+func _village_boat_count(village_id: int) -> int:
+	var count := 0
+	for id in entities:
+		var entity: SimEntity = entities[id]
+		if entity.is_boat() and entity.village_id == village_id and entity.alive:
+			count += 1
+	return count
+
+func _is_on_water_tile(pos: Vector2) -> bool:
+	if world_manager == null:
+		return false
+	var tile: WorldTile = world_manager.get_world_data().get_tile(int(pos.x), int(pos.y))
+	if tile == null:
+		return false
+	return _is_water_biome(tile.biome_id)
+
+func _find_boat_spawn_near_yard(yard: SimEntity) -> Vector2:
+	var best := Vector2.INF
+	var best_dist := INF
+	var yx := int(yard.position.x)
+	var yy := int(yard.position.y)
+	for dy in range(-4, 5):
+		for dx in range(-4, 5):
+			var wx := yx + dx
+			var wy := yy + dy
+			if not _is_on_water_tile(Vector2(wx, wy)):
+				continue
+			var dist := yard.position.distance_to(Vector2(wx, wy))
+			if dist < best_dist:
+				best_dist = dist
+				best = Vector2(wx, wy)
+	return best
+
+func spawn_boat(pos: Vector2, village_id: int = -1) -> SimEntity:
+	var boat := spawn_entity("BOAT", pos)
+	if boat:
+		boat.village_id = village_id
+	return boat
+
+func _do_boat_build_work(entity: SimEntity, dt: float) -> void:
+	var civ := _civ()
+	if civ == null or entity.village_id < 0:
+		_do_builder_work(entity, dt)
+		return
+	var village: VillageManager.Village = village_manager.get_village(entity.village_id)
+	if village == null or not civ.can_produce_unit(village, "boat"):
+		_do_builder_work(entity, dt)
+		return
+	var yard: SimEntity = _find_nearest_completed_building(entity.village_id, "boatyard", entity.position)
+	if yard == null:
+		_do_builder_work(entity, dt)
+		return
+	_move_toward(entity, yard.position, dt)
+	if entity.position.distance_to(yard.position) > 7.0:
+		return
+	if int(village.stockpile.get("wood", 0)) < 4:
+		_do_gather_work(entity, dt)
+		return
+	var build_time: float = yard.production_time
+	if build_time <= 0.0:
+		build_time = float(building_defs.get("boatyard", {}).get("unit_build_time", 45.0))
+	yard.production_time = build_time
+	yard.production_unit = "boat"
+	yard.production_progress += dt
+	if yard.production_progress < build_time:
+		return
+	yard.production_progress = 0.0
+	village_manager.withdraw(entity.village_id, "wood", 4)
+	var spawn_pos := _find_boat_spawn_near_yard(yard)
+	if spawn_pos == Vector2.INF:
+		spawn_pos = yard.position + Vector2(2, 0)
+	spawn_boat(spawn_pos, entity.village_id)
+	_award_job_xp(entity, "shipwright")
+	var chronicle := get_node_or_null("/root/ChronicleManager")
+	if chronicle:
+		chronicle.log_custom("%s launched a new fishing boat." % village.name)
 
 func _find_nearest_incomplete_building(village_id: int, from_pos: Vector2) -> SimEntity:
 	var best: SimEntity = null
@@ -1143,6 +1286,10 @@ func _apply_spawn_def(entity: SimEntity, def: Dictionary, type_name: String) -> 
 		"animal":
 			entity.entity_type = SimEntity.EntityType.ANIMAL
 			entity.display_name = def.get("name", type_name.capitalize())
+		"boat":
+			entity.entity_type = SimEntity.EntityType.ANIMAL
+			entity.subtype = str(def.get("subtype", "fishing_boat"))
+			entity.display_name = def.get("name", "Boat")
 		"food":
 			entity.entity_type = SimEntity.EntityType.FOOD
 			entity.display_name = def.get("name", "Food")
@@ -1182,10 +1329,9 @@ func _apply_spawn_def(entity: SimEntity, def: Dictionary, type_name: String) -> 
 func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> SimEntity:
 	if not building_defs.has(building_id):
 		return null
-	var def: Dictionary = building_defs[building_id]
-	var building_size: float = def.get("size", 12)
-	if _footprint_tiles_blocked(pos, building_size):
+	if not can_place_building_type(building_id, pos):
 		return null
+	var def: Dictionary = building_defs[building_id]
 
 	var entity := SimEntity.new(next_id)
 	next_id += 1
@@ -1201,6 +1347,8 @@ func spawn_building(building_id: String, pos: Vector2, village_id: int = -1) -> 
 	entity.shelter_capacity = def.get("shelter_capacity", 0)
 	entity.food_output = def.get("food_output", 0.0)
 	entity.storage_capacity = def.get("storage_capacity", 0)
+	entity.production_unit = str(def.get("produces_unit", ""))
+	entity.production_time = float(def.get("unit_build_time", 0.0))
 	entity.village_id = village_id
 	entity.completed = false
 	entity.build_progress = 0.0

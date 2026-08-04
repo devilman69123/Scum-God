@@ -197,13 +197,63 @@ func knows_crop(village: VillageManager.Village, crop_subtype: String) -> bool:
 func can_build(village: VillageManager.Village, building_id: String) -> bool:
 	if village == null:
 		return true
+	if building_id in ["hut", "village_hq"]:
+		return true
+	if not building_requires_unlock(building_id):
+		return true
 	for skill_id in village.skills_unlocked:
 		var effects: Dictionary = get_skill_def(skill_id).get("effects", {})
 		if str(effects.get("can_build", "")) == building_id:
 			return true
-	# Starter villages can always build hut/farm until abilities are enforced strictly.
-	if building_id in ["hut", "farm", "granary"]:
-		return true
+	return false
+
+func building_requires_unlock(building_id: String) -> bool:
+	for entry in get_skills():
+		if str(entry.get("effects", {}).get("can_build", "")) == building_id:
+			return true
+	return false
+
+func get_building_unlock_skill(building_id: String) -> String:
+	for entry in get_skills():
+		if str(entry.get("effects", {}).get("can_build", "")) == building_id:
+			return str(entry.get("id", ""))
+	return ""
+
+func get_placeable_buildings() -> Array:
+	var spawn_manager := get_node_or_null("/root/Main/SpawnManager")
+	var building_defs: Dictionary = {}
+	if spawn_manager and spawn_manager.has_method("get_building_defs"):
+		building_defs = spawn_manager.get_building_defs()
+	else:
+		var file := FileAccess.open("res://data/buildings.json", FileAccess.READ)
+		if file:
+			var json := JSON.new()
+			if json.parse(file.get_as_text()) == OK and json.data is Dictionary:
+				for entry in json.data.get("buildings", []):
+					building_defs[entry.get("id", "")] = entry
+	var result: Array = []
+	for building_id in building_defs:
+		var def: Dictionary = building_defs[building_id]
+		if bool(def.get("is_village_hq", false)):
+			continue
+		if def.get("god_placeable", true) == false:
+			continue
+		result.append({
+			"id": building_id,
+			"name": def.get("name", building_id),
+			"requires_unlock": building_requires_unlock(building_id),
+			"unlock_skill": get_building_unlock_skill(building_id),
+		})
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return str(a.get("name", "")) < str(b.get("name", ""))
+	)
+	return result
+
+func can_produce_unit(village: VillageManager.Village, unit_id: String) -> bool:
+	if village == null:
+		return false
+	if unit_id == "boat":
+		return has_ability(village, "enables_boat")
 	return false
 
 func has_ability(village: VillageManager.Village, ability_key: String) -> bool:

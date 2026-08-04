@@ -120,8 +120,8 @@ func _initialize() -> void:
 	var gtm = main.get_node("GodToolManager")
 	if gtm.tools.is_empty():
 		errors.append("GodToolManager has no tools")
-	elif gtm.tools.size() != 17:
-		warnings.append("Expected 17 god tools, got %d" % gtm.tools.size())
+	elif gtm.tools.size() < 17:
+		warnings.append("Expected at least 17 god tools, got %d" % gtm.tools.size())
 
 	var camera: Camera2D = main.get_node("GameCamera")
 	if not camera.is_current():

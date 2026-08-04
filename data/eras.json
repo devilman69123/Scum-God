@@ -22,7 +22,7 @@
       "description": "Permanent settlements and domesticated crops.",
       "xp_required": 18,
       "unlock_skills": [
-        "herding", "agriculture_1", "build_farms", "crop_carrot"
+        "herding", "agriculture_1", "build_farms", "build_fishing_dock", "crop_carrot"
       ]
     },
     {
@@ -32,7 +32,7 @@
       "description": "Masonry, envoys, and stored surplus.",
       "xp_required": 45,
       "unlock_skills": [
-        "storage_1", "diplomacy_1", "build_granary", "crop_corn"
+        "storage_1", "diplomacy_1", "build_granary", "build_boatyard", "boat_craft", "crop_corn"
       ]
     },
     {
@@ -42,7 +42,8 @@
       "description": "Metalworking and long-distance trade.",
       "xp_required": 85,
       "unlock_skills": [
-        "smithing_1", "trade_1", "iron_weapons", "road_networks"
+        "smithing_1", "trade_1", "iron_weapons", "road_networks",
+        "build_workshop", "build_watchtower", "build_market"
       ]
     },
     {

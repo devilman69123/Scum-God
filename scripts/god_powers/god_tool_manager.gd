@@ -52,12 +52,32 @@ func _init_tools() -> void:
 		tool.set_spawn_manager(spawn_manager)
 		tools.append(tool)
 
-	for bid in ["hut", "farm", "granary"]:
+	for bid in _placeable_building_ids():
 		var bt := BuildingTool.new(bid)
 		bt.set_managers(spawn_manager, village_manager)
 		tools.append(bt)
+		build_tool_indices.append(tools.size() - 1)
 
 	select_tool(0)
+
+func _placeable_building_ids() -> Array:
+	var ids: Array = []
+	if spawn_manager == null:
+		return ["hut", "farm", "granary"]
+	for bid in spawn_manager.building_defs:
+		var def: Dictionary = spawn_manager.building_defs[bid]
+		if bool(def.get("is_village_hq", false)):
+			continue
+		if def.get("god_placeable", true) == false:
+			continue
+		ids.append(bid)
+	ids.sort()
+	return ids
+
+func get_build_tool_indices() -> Array:
+	return build_tool_indices.duplicate()
+
+var build_tool_indices: Array = []
 
 func _physics_process(_delta: float) -> void:
 	if mouse_press_active and not mouse_dragging and not mouse_long_press_fired and not menu_blocking:

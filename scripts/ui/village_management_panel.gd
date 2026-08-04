@@ -10,7 +10,7 @@ var _scroll: ScrollContainer
 var _content: VBoxContainer
 var _summary_label: Label
 
-const TABS := ["Era", "Society", "Skills"]
+const TABS := ["Era", "Society", "Buildings", "Skills"]
 
 func _on_era_advanced(village_id: int, _era_id: String) -> void:
 	if visible and village_id == _village_id:
@@ -138,6 +138,8 @@ func _refresh() -> void:
 			_build_autonomy_tab(village)
 			_build_society_tab(village)
 		2:
+			_build_buildings_tab(village)
+		3:
 			_build_skills_tab(village)
 
 func _get_village() -> VillageManager.Village:
@@ -300,6 +302,48 @@ func _build_society_tab(village: VillageManager.Village) -> void:
 			pri_val,
 			func(v, k = key): EditorAPI.set_village_priority(_village_id, k, v)
 		)
+
+func _build_buildings_tab(village: VillageManager.Village) -> void:
+	var civ := get_node_or_null("/root/CivilizationManager")
+	if civ == null:
+		_add_label("Civilization system unavailable.")
+		return
+
+	_add_section("Available Construction")
+	_add_label("Research building abilities in the Skills tab to unlock new structures.")
+
+	for entry in civ.get_placeable_buildings():
+		var building_id: String = str(entry.get("id", ""))
+		var building_name: String = str(entry.get("name", building_id))
+		var unlocked: bool = civ.can_build(village, building_id)
+		var row := HBoxContainer.new()
+		_content.add_child(row)
+
+		var status := Label.new()
+		status.text = "✓" if unlocked else "🔒"
+		status.custom_minimum_size = Vector2(24, 0)
+		row.add_child(status)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+
+		var title := Label.new()
+		title.text = building_name
+		title.add_theme_color_override("font_color", WorldboxTheme.TEXT_GOLD if unlocked else WorldboxTheme.TEXT_CREAM)
+		info.add_child(title)
+
+		if not unlocked and bool(entry.get("requires_unlock", false)):
+			var skill_id: String = str(entry.get("unlock_skill", ""))
+			var detail := Label.new()
+			detail.text = "Requires: %s" % civ.get_skill_name(skill_id)
+			detail.add_theme_color_override("font_color", WorldboxTheme.TEXT_CREAM)
+			info.add_child(detail)
+		elif unlocked:
+			var detail := Label.new()
+			detail.text = "Ready to build"
+			detail.add_theme_color_override("font_color", WorldboxTheme.TEXT_CREAM)
+			info.add_child(detail)
 
 func _build_skills_tab(village: VillageManager.Village) -> void:
 	var civ := get_node_or_null("/root/CivilizationManager")
