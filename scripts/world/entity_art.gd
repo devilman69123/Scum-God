@@ -166,7 +166,7 @@ static func draw_entity(
 		_:
 			canvas.draw_rect(Rect2(draw_pos.x - 1, draw_pos.y - 1, 2, 2), entity.color)
 
-static func _draw_human(_canvas: CanvasItem, entity: SimEntity, pos: Vector2, shirt_color: Color) -> void:
+static func _draw_human(canvas: CanvasItem, entity: SimEntity, pos: Vector2, shirt_color: Color) -> void:
 	var shirt := shirt_color if shirt_color.a > 0.01 else (
 		Color("#4a8fd4") if entity.id % 2 == 0 else Color("#c44a4a")
 	)
@@ -177,7 +177,13 @@ static func _draw_human(_canvas: CanvasItem, entity: SimEntity, pos: Vector2, sh
 		[0, Palette.OUTLINE, Palette.SKIN, Palette.OUTLINE, 0],
 		[Palette.OUTLINE, 0, 0, 0, Palette.OUTLINE],
 	]
-	_draw_pixel_sprite(_canvas, pos, pixels, 1.0)
+	var scale := 1.0
+	var tree := Engine.get_main_loop()
+	if tree is SceneTree:
+		var life = tree.root.get_node_or_null("LifeManager")
+		if life and life.has_method("is_child") and life.is_child(entity):
+			scale = float(life.config.get("child_size_scale", 0.82))
+	_draw_pixel_sprite(canvas, pos, pixels, scale)
 
 static func _draw_animal(canvas: CanvasItem, entity: SimEntity, pos: Vector2) -> void:
 	if entity.is_boat():

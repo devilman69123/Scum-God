@@ -166,7 +166,9 @@ func sync_leader_job(village: VillageManager.Village, entities: Dictionary) -> v
 		if entity.job in ["raider", "kidnapper"]:
 			continue
 		if member_id == village.leader_id:
-			entity.job = "leader"
+			var life := get_node_or_null("/root/LifeManager")
+			if life == null or not life.is_child(entity):
+				entity.job = "leader"
 		elif entity.job == "leader":
 			entity.job = ""
 
@@ -193,6 +195,9 @@ func _balance_one_village(village: VillageManager.Village, village_manager: Vill
 		if not entity.is_human() or not entity.alive:
 			continue
 		if entity.job in ["raider", "kidnapper"]:
+			continue
+		var life := get_node_or_null("/root/LifeManager")
+		if life and life.is_child(entity):
 			continue
 		members.append(entity)
 		var norm_job := normalize_job_id(entity.job)
@@ -222,6 +227,9 @@ func _balance_one_village(village: VillageManager.Village, village_manager: Vill
 	for entity in members:
 		if entity.job in ["raider", "kidnapper", "leader"]:
 			continue
+		var life := get_node_or_null("/root/LifeManager")
+		if life and life.is_child(entity):
+			continue
 		if entity.id == village.leader_id:
 			continue
 		if entity.job == "":
@@ -243,6 +251,9 @@ func _balance_one_village(village: VillageManager.Village, village_manager: Vill
 
 	for entity in members:
 		if entity.job in ["raider", "kidnapper", "leader"]:
+			continue
+		var life := get_node_or_null("/root/LifeManager")
+		if life and life.is_child(entity):
 			continue
 		if entity.job != "":
 			continue
@@ -275,6 +286,36 @@ var _tick_parity: bool = false
 func sim_tick_parity() -> bool:
 	_tick_parity = not _tick_parity
 	return _tick_parity
+
+func pick_coming_of_age_job(entity: SimEntity, village: VillageManager.Village, entities: Dictionary) -> String:
+	if village == null:
+		return "worker"
+	var member_count := 0
+	for member_id in village.member_ids:
+		if entities.has(member_id) and entities[member_id].is_human() and entities[member_id].alive:
+			member_count += 1
+	var targets: Dictionary = get_job_targets(village, member_count)
+	var counts: Dictionary = {}
+	for member_id in village.member_ids:
+		if not entities.has(member_id):
+			continue
+		var member: SimEntity = entities[member_id]
+		if member.id == entity.id or not member.is_human() or not member.alive:
+			continue
+		if member.job == "" or member.job == "leader":
+			continue
+		counts[member.job] = int(counts.get(member.job, 0)) + 1
+	var candidates: Array = []
+	for job_id in get_job_order():
+		if job_id == "leader":
+			continue
+		var want: int = int(targets.get(job_id, 0))
+		var have: int = int(counts.get(job_id, 0))
+		if have < want and is_job_available(village, job_id):
+			candidates.append(job_id)
+	if candidates.is_empty():
+		return "worker" if is_job_available(village, "worker") else ""
+	return candidates[randi() % candidates.size()]
 
 func summarize_job(entity: SimEntity) -> String:
 	if entity == null or entity.job == "":

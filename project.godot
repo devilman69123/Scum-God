@@ -40,6 +40,7 @@ JobManager="*res://scripts/systems/job_manager.gd"
 SocialManager="*res://scripts/systems/social_manager.gd"
 CivilizationManager="*res://scripts/systems/civilization_manager.gd"
 DynastyManager="*res://scripts/systems/dynasty_manager.gd"
+LifeManager="*res://scripts/systems/life_manager.gd"
 DisasterManager="*res://scripts/systems/disaster_manager.gd"
 AudioManager="*res://scripts/systems/audio_manager.gd"
 

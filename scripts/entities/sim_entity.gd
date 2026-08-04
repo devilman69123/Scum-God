@@ -27,6 +27,12 @@ var village_id: int = -1
 var home_building_id: int = -1
 var raid_target_village_id: int = -1
 var dynasty_id: int = -1
+var birth_year: int = -1
+var parent_ids: Array = []
+var children_ids: Array = []
+var apprentice_parent_id: int = -1
+var apprentice_job: String = ""
+var adult_transitioned: bool = false
 
 # Building-specific
 var building_type: String = ""
@@ -109,6 +115,14 @@ func summarize(village_manager: Node = null) -> String:
 				lines.append("Job: %s Lv.%d" % [job.capitalize(), level])
 			else:
 				lines.append("Job: %s" % job.capitalize())
+		if is_human() and birth_year >= 0:
+			var life := Engine.get_main_loop()
+			if life is SceneTree:
+				var life_mgr = life.root.get_node_or_null("LifeManager")
+				if life_mgr and life_mgr.has_method("summarize_family"):
+					var family_text: String = life_mgr.summarize_family(self, {})
+					if family_text != "":
+						lines.append(family_text)
 		if village_id >= 0:
 			if village_manager and village_manager.has_method("get_village"):
 				var village = village_manager.get_village(village_id)
@@ -162,6 +176,18 @@ func to_dict() -> Dictionary:
 		"home_building_id": home_building_id,
 		"raid_target_village_id": raid_target_village_id,
 		"dynasty_id": dynasty_id,
+		"birth_year": birth_year,
+		"parent_ids": parent_ids,
+		"children_ids": children_ids,
+		"apprentice_parent_id": apprentice_parent_id,
+		"apprentice_job": apprentice_job,
+		"adult_transitioned": adult_transitioned,
+		"production_progress": production_progress,
+		"production_time": production_time,
+		"production_unit": production_unit,
+		"mount_trained": mount_trained,
+		"travel_target_village_id": travel_target_village_id,
+		"uses_cart": uses_cart,
 		"building_type": building_type,
 		"build_progress": build_progress,
 		"build_time": build_time,
@@ -209,6 +235,18 @@ func from_dict(data: Dictionary) -> void:
 	home_building_id = data.get("home_building_id", -1)
 	raid_target_village_id = data.get("raid_target_village_id", -1)
 	dynasty_id = data.get("dynasty_id", -1)
+	birth_year = data.get("birth_year", -1)
+	parent_ids = data.get("parent_ids", [])
+	children_ids = data.get("children_ids", [])
+	apprentice_parent_id = data.get("apprentice_parent_id", -1)
+	apprentice_job = data.get("apprentice_job", "")
+	adult_transitioned = data.get("adult_transitioned", false)
+	production_progress = data.get("production_progress", 0.0)
+	production_time = data.get("production_time", 0.0)
+	production_unit = data.get("production_unit", "")
+	mount_trained = data.get("mount_trained", false)
+	travel_target_village_id = data.get("travel_target_village_id", -1)
+	uses_cart = data.get("uses_cart", false)
 	building_type = data.get("building_type", "")
 	build_progress = data.get("build_progress", 0.0)
 	build_time = data.get("build_time", 0.0)

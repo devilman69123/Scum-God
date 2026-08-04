@@ -22,6 +22,7 @@ var cleanup_timer: float = 0.0
 var _founding_tick_accum: int = 0
 var _village_ai_accum: int = 0
 var _job_balance_accum: int = 0
+var _life_repro_accum: int = 0
 var _active_raids: Dictionary = {}
 var _spatial_grid = SpatialGridScript.new()
 var _human_count: int = 0
@@ -169,6 +170,12 @@ func _sim_tick(dt: float) -> void:
 	if village_ai_interval > 0 and _job_balance_accum >= village_ai_interval * 2:
 		_job_balance_accum = 0
 		_balance_village_jobs()
+	_life_repro_accum += 1
+	var life := _life()
+	var repro_interval: int = int(life.config.get("reproduction_check_interval_ticks", 180)) if life else 180
+	if life and repro_interval > 0 and _life_repro_accum >= repro_interval:
+		_life_repro_accum = 0
+		life.tick_reproduction(self, village_manager)
 	var civ := _civ()
 	if civ and village_manager:
 		civ.tick(village_manager, sim_tick_count)
@@ -189,6 +196,9 @@ func _update_crop_growth(entity: SimEntity, dt: float) -> void:
 
 func _civ() -> Node:
 	return get_node_or_null("/root/CivilizationManager")
+
+func _life() -> Node:
+	return get_node_or_null("/root/LifeManager")
 
 func _disasters() -> Node:
 	return get_node_or_null("/root/DisasterManager")
@@ -317,7 +327,12 @@ func _ai_decide(entity: SimEntity, dt: float) -> void:
 			return
 
 	var jobs := _jobs()
-	var work: String = jobs.get_work_type(entity.job) if jobs else ""
+	var effective_job: String = entity.job
+	var life := _life()
+	if life and life.is_child(entity) and entity.village_id >= 0:
+		effective_job = life.get_child_work_job(entity, entities)
+		entity.job = effective_job
+	var work: String = jobs.get_work_type(effective_job) if jobs else ""
 	if work == "":
 		# Legacy job ids before jobs.json
 		match entity.job:
@@ -853,7 +868,7 @@ func _fish_yield(entity: SimEntity, job_id: String = "fisher", at_dock: bool = f
 	var jobs := _jobs()
 	var amount: int = GameConfig.FISH_FOOD_YIELD
 	if jobs:
-		amount = maxi(1, int(round(float(amount) * jobs.get_level_multiplier(entity, job_id))))
+		amount = maxi(1, int(round(float(amount) * _work_output_multiplier(entity, job_id))))
 	if at_dock:
 		amount += 1
 	if entity.village_id >= 0 and _village_boat_count(entity.village_id) > 0:
@@ -940,6 +955,7 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 			if civ and village:
 				yield_amt = civ.get_farm_deposit_amount(village)
 			yield_amt = maxi(1, yield_amt)
+			yield_amt = maxi(1, int(round(float(yield_amt) * _work_output_multiplier(entity, "farmer"))))
 			var added: int = village_manager.deposit(entity.village_id, "food", yield_amt)
 			if added > 0:
 				_remove_entity(crop_id)
@@ -963,7 +979,7 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 				if disasters and disasters.has_method("get_farm_yield_multiplier"):
 					yield_amt = maxi(1, int(round(yield_amt * disasters.get_farm_yield_multiplier(target_farm.village_id))))
 				var added: int = village_manager.deposit(
-					target_farm.village_id, "food", yield_amt
+					target_farm.village_id, "food", maxi(1, int(round(float(yield_amt) * _work_output_multiplier(entity, "farmer"))))
 				)
 				if added > 0:
 					farm_cooldowns[target_farm.id] = sim_tick_count
@@ -971,8 +987,23 @@ func _do_farm_work(entity: SimEntity, dt: float) -> void:
 
 func _award_job_xp(entity: SimEntity, job_id: String) -> void:
 	var jobs := _jobs()
-	if jobs and jobs.has_method("award_job_xp"):
-		jobs.award_job_xp(entity, job_id)
+	if jobs == null or not jobs.has_method("award_job_xp"):
+		return
+	var base_amount: int = int(jobs.config.get("xp_per_action", 1))
+	var life := _life()
+	var amount: int = life.get_xp_amount(base_amount, entity) if life else base_amount
+	jobs.award_job_xp(entity, job_id, amount)
+
+func _work_output_multiplier(entity: SimEntity, job_id: String = "") -> float:
+	var life := _life()
+	if life and life.is_child(entity):
+		return life.get_work_multiplier(entity)
+	var jobs := _jobs()
+	if jobs == null:
+		return 1.0
+	if job_id != "":
+		return jobs.get_level_multiplier(entity, job_id)
+	return jobs.get_level_multiplier(entity)
 
 func _find_nearest_farm(entity: SimEntity) -> SimEntity:
 	var farm_id := _spatial_grid.query_nearest_id(
@@ -1323,7 +1354,7 @@ func _do_hunt_work(entity: SimEntity, dt: float) -> void:
 			var jobs := _jobs()
 			var bonus: int = 0
 			if jobs:
-				bonus = int(jobs.get_level_multiplier(entity, "hunter")) - 1
+				bonus = maxi(0, int(_work_output_multiplier(entity, "hunter")) - 1)
 			var food_amt: int = 2 + bonus
 			if village_manager.deposit(entity.village_id, "food", food_amt) > 0:
 				_award_job_xp(entity, "hunter")
@@ -1359,7 +1390,7 @@ func _try_collect_food(entity: SimEntity, dt: float) -> bool:
 		var jobs := _jobs()
 		var bonus: int = 0
 		if jobs:
-			bonus = int(jobs.get_level_multiplier(entity, "gatherer")) - 1
+			bonus = maxi(0, int(_work_output_multiplier(entity, "gatherer")) - 1)
 		if village_manager.deposit(entity.village_id, "food", 1 + bonus) > 0:
 			_remove_entity(food_id)
 			_award_job_xp(entity, "gatherer")
@@ -1376,7 +1407,7 @@ func _try_woodcut(entity: SimEntity, dt: float) -> bool:
 		var jobs := _jobs()
 		var yield_amt: int = GameConfig.TREE_WOOD_YIELD
 		if jobs:
-			yield_amt = maxi(1, int(round(float(yield_amt) * jobs.get_level_multiplier(entity, "gatherer"))))
+			yield_amt = maxi(1, int(round(float(yield_amt) * _work_output_multiplier(entity, "gatherer"))))
 		if village_manager.deposit(entity.village_id, "wood", yield_amt) > 0:
 			_remove_entity(tree_id)
 			_award_job_xp(entity, "gatherer")
@@ -1398,7 +1429,7 @@ func _do_builder_work(entity: SimEntity, dt: float) -> void:
 	_move_toward(entity, site.position, dt)
 	if entity.position.distance_to(site.position) < 8.0:
 		var jobs := _jobs()
-		var mult: float = jobs.get_level_multiplier(entity, "builder") if jobs else 1.0
+		var mult: float = _work_output_multiplier(entity, "builder")
 		site.build_progress += dt * 2.5 * mult
 		if site.build_progress >= site.build_time:
 			site.build_progress = site.build_time
@@ -1432,7 +1463,7 @@ func _do_mine_work(entity: SimEntity, dt: float) -> void:
 		var jobs := _jobs()
 		var yield_amt: int = 1
 		if jobs:
-			yield_amt = maxi(1, int(round(float(yield_amt) * jobs.get_level_multiplier(entity, "miner"))))
+			yield_amt = maxi(1, int(round(float(yield_amt) * _work_output_multiplier(entity, "miner"))))
 		if village_manager.deposit(entity.village_id, "wood", yield_amt) > 0:
 			_award_job_xp(entity, "miner")
 
@@ -1613,8 +1644,22 @@ func spawn_entity(type_name: String, pos: Vector2) -> SimEntity:
 		var audio := get_node_or_null("/root/AudioManager")
 		if audio and audio.has_method("play_event"):
 			audio.play_event("birth")
+		var life := _life()
+		if life:
+			life.on_human_spawned(entity)
 
 	return entity
+
+func spawn_child(pos: Vector2, parent_a: SimEntity, parent_b: SimEntity) -> SimEntity:
+	var child := spawn_entity("HUMAN", pos)
+	if child == null or parent_a == null or parent_b == null:
+		return child
+	var life := _life()
+	if life:
+		life.configure_child(child, parent_a, parent_b, entities)
+	if village_manager and parent_a.village_id >= 0:
+		village_manager.add_member(parent_a.village_id, child.id)
+	return child
 
 func _apply_spawn_def(entity: SimEntity, def: Dictionary, type_name: String) -> void:
 	var category: String = str(def.get("category", ""))

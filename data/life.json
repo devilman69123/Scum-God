@@ -1,0 +1,15 @@
+{
+  "adult_age": 16,
+  "reproduction_min_age": 18,
+  "reproduction_max_age": 45,
+  "reproduction_check_interval_ticks": 180,
+  "reproduction_base_chance": 0.035,
+  "reproduction_min_food": 10,
+  "reproduction_food_cost": 2,
+  "max_children_per_village": 8,
+  "child_size_scale": 0.82,
+  "child_work_multiplier": 0.45,
+  "child_xp_multiplier": 0.5,
+  "coming_of_age_change_chance": 0.65,
+  "parent_job_keep_chance": 0.45
+}

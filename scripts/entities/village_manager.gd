@@ -186,6 +186,9 @@ func pick_leader(village_id: int) -> int:
 		var entity: SimEntity = spawn_manager.get_entities()[member_id]
 		if not entity.is_human() or not entity.alive:
 			continue
+		var life := get_node_or_null("/root/LifeManager")
+		if life and life.is_child(entity):
+			continue
 		var score: float = dynasty_mgr.leader_score(entity, ruling_dynasty) if dynasty_mgr else entity.health
 		if score > best_score:
 			best_score = score
